@@ -30,7 +30,7 @@ import train_utils
 import transformer
 import utils
 
-os.environ["WANDB_MODE"] = "offline" 
+wandb.mode="dryrun"
 
 parser = argparse.ArgumentParser()
 
@@ -474,7 +474,7 @@ class NeuroCard(tune.Trainable):
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
                    sync_tensorboard=True,
                    config=config,
-                   project=wandb_project, mode="offline")
+                   project=wandb_project)
 
         self.epoch = 0
 
