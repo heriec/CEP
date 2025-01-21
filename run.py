@@ -16,7 +16,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils import data
-# import wandb
+import wandb
 
 import common
 import datasets
@@ -29,6 +29,8 @@ import made
 import train_utils
 import transformer
 import utils
+
+os.environ["WANDB_MODE"] = "offline" 
 
 parser = argparse.ArgumentParser()
 
@@ -245,14 +247,14 @@ def run_epoch(split,
                 train_throughput.update(ntuples / dur)
 
             if summary_writer is not None:
-                # wandb.log({
-                #     'train/lr': lr,
-                #     'train/tups': ntuples,
-                #     'train/tups_per_sec': ntuples / dur,
-                #     'train/nll': loss_bits,
-                #     'train/global_step': global_steps,
-                #     'train/l2_grad_norm': l2_grad_norm,
-                # })
+                wandb.log({
+                    'train/lr': lr,
+                    'train/tups': ntuples,
+                    'train/tups_per_sec': ntuples / dur,
+                    'train/nll': loss_bits,
+                    'train/global_step': global_steps,
+                    'train/l2_grad_norm': l2_grad_norm,
+                })
                 summary_writer.add_scalar('train/lr',
                                           lr,
                                           global_step=global_steps)
@@ -467,12 +469,12 @@ class NeuroCard(tune.Trainable):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        # wandb_project = config['__run']
-        # wandb.init(name=os.path.basename(
-        #     self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
-        #            sync_tensorboard=True,
-        #            config=config,
-        #            project=wandb_project)
+        wandb_project = config['__run']
+        wandb.init(name=os.path.basename(
+            self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
+                   sync_tensorboard=True,
+                   config=config,
+                   project=wandb_project, mode="offline")
 
         self.epoch = 0
 
@@ -554,7 +556,7 @@ class NeuroCard(tune.Trainable):
         if self.use_data_parallel:
             self.model = DataParallelPassthrough(self.model)
 
-        # wandb.watch(model, log='all')
+        wandb.watch(model, log='all')
 
         if self.use_transformer:
             opt = torch.optim.Adam(
@@ -836,11 +838,11 @@ class NeuroCard(tune.Trainable):
         return estimators
 
     def _simple_save(self):
-        # path = os.path.join(
-            # wandb.run.dir, 'model-{}-{}.h5'.format(self.epoch,
-            #                                        '-'.join(self.join_tables)))
+        path = os.path.join(
+            wandb.run.dir, 'model-{}-{}.h5'.format(self.epoch,
+                                                   '-'.join(self.join_tables)))
         torch.save(self.model.state_dict(), path)
-        # wandb.save(path)
+        wandb.save(path)
         return path
 
     def _train(self):
@@ -966,7 +968,7 @@ class NeuroCard(tune.Trainable):
                                     'indep-{}'.format(self.join_tables[0]))
 
         torch.save(self.model.state_dict(), PATH)
-        # wandb.save(PATH)
+        wandb.save(PATH)
         print('Saved to:', PATH)
         return {'path': PATH}
 
@@ -983,7 +985,7 @@ class NeuroCard(tune.Trainable):
         for k, v in results['results'].items():
             if 'psample' in k:
                 psamples[k] = v
-        # wandb.log(results)
+        wandb.log(results)
         self.tbx_logger.on_result(results)
         self.tbx_logger._file_writer.add_custom_scalars_multilinechart(
             map(lambda s: 'ray/tune/results/{}'.format(s), psamples.keys()),
