@@ -17,3 +17,5 @@ datasets/*
 **/*.fdb_latexmk
 **/texput.fls
 wandb
+
+cache
