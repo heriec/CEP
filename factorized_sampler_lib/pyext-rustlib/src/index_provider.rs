@@ -32,7 +32,7 @@ fn get_key_vec(pytuple: &PyTuple) -> PyResult<KeyVecT> {
 }
 
 fn get_indices_vec(pyarray: &PyArray1<IndexT>) -> IndexVecT {
-    pyarray.as_array().iter().copied().collect()
+    unsafe { pyarray.as_array() }.iter().copied().collect()
 }
 
 fn get_weighted_index(weights: Option<&Vec<WeightT>>) -> Option<WeightedIndex<WeightT>> {
@@ -48,7 +48,7 @@ fn get_weighted_index(weights: Option<&Vec<WeightT>>) -> Option<WeightedIndex<We
 }
 
 pub fn from_py(pydict: &PyDict, counts_pyarray: Option<&PyArray1<WeightT>>) -> PyResult<Index> {
-    let counts: Option<ArrayView1<WeightT>> = counts_pyarray.map(|a| a.as_array());
+    let counts: Option<ArrayView1<WeightT>> = counts_pyarray.map(|a| unsafe { a.as_array() });
     let map: PyResult<HashMap<_, _>> = pydict
         .iter()
         .map(|(pykey, pyvalue)| {
@@ -111,7 +111,7 @@ impl IndexProvider {
     }
 
     fn sample_indices(&mut self, keys_pyarray: &PyArrayDyn<KeyT>) -> Py<PyArray1<IndexT>> {
-        let keys = keys_pyarray.as_array();
+        let keys = unsafe { keys_pyarray.as_array() };
         let sample_vec: IndexVecT = keys
             .outer_iter()
             .map(|v| {

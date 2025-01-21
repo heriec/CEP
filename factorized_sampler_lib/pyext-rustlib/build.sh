@@ -6,6 +6,6 @@ SCRIPT_DIR=`dirname "$0"`
 LIB_DIR=$SCRIPT_DIR/target/release
 INSTALL_DIR=$SCRIPT_DIR/..
 
-cargo +nightly build --release || exit $?
+cargo +nightly-2022-06-19 build --release || exit $?
 cp "$LIB_DIR/$RUSTLIB" "$INSTALL_DIR/$PYLIB" || exit $?
 echo "Installed $INSTALL_DIR/$PYLIB"

@@ -9,10 +9,10 @@ name = "rustlib"
 crate-type = ["dylib"]
 
 [dependencies]
-bincode = "1.2"
-ndarray = { version = "0.13", features = ["rayon"] }
-numpy = "0.8"
-pyo3 = { version = "0.9", features = ["extension-module"] }
-rand = { version = "0.7", features = ["small_rng"] }
-rayon = "1.3"
+bincode = "1.3"
+ndarray = { version = "0.15", features = ["rayon"] }
+numpy = "0.14"
+pyo3 = { version = "0.14", features = ["extension-module"] }
+rand = { version = "0.8", features = ["small_rng"] }
+rayon = "1.5"
 serde = { version = "1.0", features = ["derive"] }
