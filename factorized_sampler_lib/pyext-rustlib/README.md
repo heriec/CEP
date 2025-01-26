@@ -15,8 +15,8 @@ mark 一下
 
 所以构建镜像，这个镜像安装了2025.1.21所需要的rust对应可以安装起来的rustc的nightly版本，搜寻许久，最后在issue里找到了https://github.com/neurocard/neurocard/issues/4#issuecomment-950254869
 
-运行build.sh时，会指定cargo +nightly-2022-06-19 build
-这个版本运行是没有问题的，依赖也根据patch改过了，但是还需要python3.x环境，实测3.12是不行的，最后是3.9没问题，所以还需要进入容器安装python3.9，直接安装miniconda吧
+运行build.sh时，会指定`cargo +nightly-2022-06-19 build`
+这个版本运行是没有问题的，依赖也根据patch改过了，但是还需要python3.x环境，实测3.12是不行的，最后是3.7没问题，所以还需要进入容器安装python3.7，直接安装miniconda吧
 
 ```shell
 wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
