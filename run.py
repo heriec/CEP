@@ -1067,10 +1067,16 @@ class NeuroCard(tune.Trainable):
                 results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
                 results[str(est) + '_median'] = np.median(est.errs)
                 est.report()
-
-                series = pd.Series(est.query_dur_ms)
-                print(series.describe())
-                series.to_csv(str(est) + '.csv', index=False, header=False)
+                
+                df = pd.DataFrame({
+                    'dur_ms': pd.Series(est.query_dur_ms),
+                    'errs': pd.Series(est.errs),
+                    'true_cards': pd.Series(est.true_cards),
+                    'est_cards': pd.Series(est.est_cards)
+                })
+                # series = pd.Series(est.query_dur_ms)
+                print(df.describe())
+                df.to_csv(str(est) + '.csv', index=False)
 
         return results
 
