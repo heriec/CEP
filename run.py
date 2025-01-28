@@ -515,8 +515,16 @@ class NeuroCard(tune.Trainable):
                 table_primary_index = [t.name for t in loaded_tables
                                       ].index('title')
 
-                table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
-                    self.join_tables)
+                # table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(self.join_tables)
+                table_primary_index = [t.name for t in loaded_tables].index(self.join_spec.join_root)
+                if hasattr(join_iter_dataset,'join_iter_dataset') and hasattr(join_iter_dataset.join_iter_dataset,'sampler'):
+                    table.cardinality = join_iter_dataset.join_iter_dataset.sampler.join_card
+                    print(f"True cardinality - from jct  {table.cardinality}")
+                elif hasattr(join_iter_dataset,'sampler'):
+                    table.cardinality = join_iter_dataset.sampler.join_card
+                    print(f"True cardinality - from jct  {table.cardinality}")
+                else:
+                    assert False
                 self.train_data.cardinality = table.cardinality
 
                 print('rows in full join', table.cardinality,
