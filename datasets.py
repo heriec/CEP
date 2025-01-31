@@ -9,24 +9,6 @@ import pandas as pd
 import collections
 from common import CsvTable
 
-
-def CachedReadCsv(filepath, **kwargs):
-    """Wrapper around pd.read_csv(); accepts same arguments."""
-    parsed_path = filepath[:-4] + '.df'
-    if os.path.exists(parsed_path):
-        with open(parsed_path, 'rb') as f:
-            df = pickle.load(f)
-        assert isinstance(df, pd.DataFrame), type(df)
-        print('Loaded parsed csv from', parsed_path)
-    else:
-        df = pd.read_csv(filepath, **kwargs)
-        with open(parsed_path, 'wb') as f:
-            # Use protocol=4 since we expect df >= 4GB.
-            pickle.dump(df, f, protocol=4)
-        print('Saved parsed csv to', parsed_path)
-    return df
-
-
 class JoinOrderBenchmark(object):
     ALIAS_TO_TABLE_NAME = {
         'ci': 'cast_info',
