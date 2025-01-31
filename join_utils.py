@@ -10,7 +10,8 @@ import networkx as nx
 # If join_graph is null, it will be deduced from join_keys.
 JoinSpec = collections.namedtuple("JoinSpec", [
     "join_tables", "join_keys", "join_clauses", "join_graph", "join_tree",
-    "join_root", "join_how", "join_name"
+    "join_root", "join_how", "join_name",
+    'filter'
 ])
 
 
@@ -96,4 +97,33 @@ def get_join_spec(config):
         join_root=config["join_root"],
         join_how=config["join_how"],
         join_name="{}-{}".format(config.get("join_name"), join_hash),
+    )
+
+
+def get_unlearning_join_spec(config):
+    """
+    需要对unlearning的参数进行重新构造
+    """
+    filter = config.get("filter")
+    if filter is None:
+        Exception("filter is required")
+    join_clauses = config.get("join_clauses")
+    if join_clauses is None:
+        join_clauses = _infer_join_clauses(config["join_tables"],
+                                           config["join_keys"],
+                                           config["join_root"])
+    g, dg = _make_join_graph(join_clauses, config["join_root"])
+    join_hash = hashlib.sha1(
+        str([join_clauses, config["join_root"],
+             config["join_how"]]).encode()).hexdigest()[:8]
+    return JoinSpec(
+        join_tables=config["join_tables"],
+        join_keys=config["join_keys"],
+        join_clauses=join_clauses,
+        join_graph=g,
+        join_tree=dg,
+        join_root=config["join_root"],
+        join_how=config["join_how"],
+        join_name="{}-{}".format(config.get("join_name"), join_hash),
+        filter=filter
     )

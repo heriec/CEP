@@ -120,10 +120,10 @@ class JoinCountTableActor(object):
 # ----------------------------------------------------------------
 
 
-def load_data_table(table, join_keys, usecols):
-    return data_utils.load_table(table,
-                                 usecols=usecols,
-                                 dtype={k: np.int64 for k in join_keys})
+# def load_data_table(table, join_keys, usecols):
+#     return data_utils.load_table(table,
+#                                  usecols=usecols,
+#                                  dtype={k: np.int64 for k in join_keys})
 
 
 class DataTableActor(object):

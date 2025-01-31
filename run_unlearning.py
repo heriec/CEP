@@ -29,6 +29,8 @@ import join_utils
 import made
 import train_utils
 import transformer
+from unlearning.dataset import filterDataset
+from unlearning.filter import get_filter_Spec
 import utils
 
 wandb.mode="dryrun"
@@ -54,6 +56,11 @@ parser.add_argument(
     required=False,
     help='Number of GPUs per trial. No effect if no GPUs are available.')
 
+parser.add_argument('--filter',
+                    default='single',
+                    type=str,
+                    required=True,
+                    help='unlearning args')
 args = parser.parse_args()
 
 
@@ -756,6 +763,9 @@ class NeuroCard(tune.Trainable):
                 table = datasets.LoadImdb(t, use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
+            # 获取filters的json数据
+            filters = self.filters
+            remain_data, deleted_data = filterDataset(filters, loaded_tables)
             if len(self.join_tables) > 1:
                 join_spec, join_iter_dataset, loader, table = self.MakeSamplerDatasetLoader(
                     loaded_tables)
@@ -920,7 +930,7 @@ class NeuroCard(tune.Trainable):
     def MakeSamplerDatasetLoader(self, loaded_tables):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
-        join_spec = join_utils.get_join_spec(self.__dict__)
+        join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
         if self.sampler == 'fair_sampler':
             klass = fair_sampler.FairSamplerIterDataset
         else:
@@ -1338,22 +1348,25 @@ if __name__ == '__main__':
     num_gpus = args.gpus if torch.cuda.is_available() else 0
     num_cpus = args.cpus
 
-    tune.run_experiments(
+    E = [
         {
-            k: {
-                'run': NeuroCard,
-                'checkpoint_at_end': True,
-                'resources_per_trial': {
-                    'gpu': num_gpus,
-                    'cpu': num_cpus,
-                },
-                'config': dict(
-                    experiments.EXPERIMENT_CONFIGS[k], **{
-                        '__run': k,
-                        '__gpu': num_gpus,
-                        '__cpu': num_cpus
-                    }),
-            } for k in args.run
-        },
-        concurrent=True,
-    )
+            'run': NeuroCard,
+            'checkpoint_at_end': True,
+            'resources_per_trial': {
+                'gpu': num_gpus,
+                'cpu': num_cpus,
+            },
+            'config': dict(
+                experiments.EXPERIMENT_CONFIGS[k], **{
+                    '__run': k,
+                    '__gpu': num_gpus,
+                    '__cpu': num_cpus,
+                }),
+        } for k in args.run
+    ]
+    experiments = {}
+    for e in E:
+        per = get_filter_Spec(args.filter, e)
+        experiments.update(per)
+    
+    tune.run_experiments(experiments, concurrent=True)

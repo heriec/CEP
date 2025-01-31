@@ -240,11 +240,13 @@ def prepare(join_spec):
       be equally likely to be sampled.
     """
     ray.init(ignore_reinit_error=True)
+    # 这里读取cache需要inject
     if check_required_files(join_spec):
         return
 
     jcts = get_join_count_tables(join_spec)
     dts = {
+        # 这里重新读取了csv文件
         table: load_data_table.remote(table, keys)
         for table, keys in join_spec.join_keys.items()
     }
