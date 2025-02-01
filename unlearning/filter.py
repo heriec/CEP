@@ -6,7 +6,6 @@ class FilterType(Enum):
     RANGE_FULL = 'range_full'
     RANGE_SELECTIVE = 'range_selective'
 
-
 filter_struct = {
     FilterType.EQUALITY: {
         'type': FilterType.EQUALITY,
@@ -46,13 +45,14 @@ join key和普通属性删除有没有区别呢
 def get_filter_Spec(filter_type, experiment):
     experiments = {}
     if filter_type == 'single':
-        for table in experiment.join_tables:
+        for table in experiment['config']['join_tables']:
             e = copy.deepcopy(experiment)
-            e.config['filters'] = {
+            e['config']['filters'] = {
                 table: filter_struct[FilterType.EQUALITY]
             }
             experiments['{}_{}_{}_{}'.format(table,  filter_struct[FilterType.EQUALITY]['att'], filter_type, FilterType.EQUALITY)] = e
-        
+            # TODO 方便测试，先只写一个
+            return experiments
     elif filter_type == 'full':
         # TODO
         pass

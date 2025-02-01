@@ -27,7 +27,6 @@ import factorized_sampler
 import fair_sampler
 import join_utils
 import made
-from run import DataParallelPassthrough, MakeMade, TotalGradNorm, run_epoch
 import train_utils
 import transformer
 from unlearning.dataset import filterDataset
@@ -60,9 +59,406 @@ parser.add_argument(
 parser.add_argument('--filter',
                     default='single',
                     type=str,
-                    required=True,
+                    required=False,
                     help='unlearning args')
 args = parser.parse_args()
+
+class DataParallelPassthrough(torch.nn.DataParallel):
+    """Wraps a model with nn.DataParallel and provides attribute accesses."""
+
+    def __getattr__(self, name):
+        try:
+            return super().__getattr__(name)
+        except AttributeError:
+            return getattr(self.module, name)
+
+
+def TotalGradNorm(parameters, norm_type=2):
+    total_norm = 0
+    for p in parameters:
+        if p.grad is None:
+            continue
+        param_norm = p.grad.data.norm(norm_type)
+        total_norm += param_norm.item()**norm_type
+    total_norm = total_norm**(1. / norm_type)
+    return total_norm
+
+
+def run_epoch(split,
+              model,
+              opt,
+              train_data,
+              val_data=None,
+              batch_size=100,
+              upto=None,
+              epoch_num=None,
+              epochs=1,
+              verbose=False,
+              log_every=10,
+              return_losses=False,
+              table_bits=None,
+              warmups=1000,
+              loader=None,
+              constant_lr=None,
+              use_meters=True,
+              summary_writer=None,
+              lr_scheduler=None,
+              custom_lr_lambda=None,
+              label_smoothing=0.0):
+    torch.set_grad_enabled(split == 'train')
+    model.train() if split == 'train' else model.eval()
+    dataset = train_data if split == 'train' else val_data
+    losses = []
+
+    if loader is None:
+        loader = data.DataLoader(dataset,
+                                 batch_size=batch_size,
+                                 shuffle=(split == 'train'))
+
+    # How many orderings to run for the same batch?
+    nsamples = 1
+    if hasattr(model, 'orderings'):
+        nsamples = len(model.orderings)
+        if verbose:
+            print('setting nsamples to', nsamples)
+
+    dur_meter = train_utils.AverageMeter(
+        'dur', lambda v: '{:.0f}s'.format(v), display_average=False)
+    lr_meter = train_utils.AverageMeter('lr', ':.5f', display_average=False)
+    tups_meter = train_utils.AverageMeter('tups',
+                                          utils.HumanFormat,
+                                          display_average=False)
+    loss_meter = train_utils.AverageMeter('loss (bits/tup)', ':.2f')
+    train_throughput = train_utils.AverageMeter('tups/s',
+                                                utils.HumanFormat,
+                                                display_average=False)
+    batch_time = train_utils.AverageMeter('sgd_ms', ':3.1f')
+    data_time = train_utils.AverageMeter('data_ms', ':3.1f')
+    progress = train_utils.ProgressMeter(upto, [
+        batch_time,
+        data_time,
+        dur_meter,
+        lr_meter,
+        tups_meter,
+        train_throughput,
+        loss_meter,
+    ])
+
+    begin_time = t1 = time.time()
+
+    for step, xb in enumerate(loader):
+        data_time.update((time.time() - t1) * 1e3)
+
+        if split == 'train':
+            if isinstance(dataset, data.IterableDataset):
+                # Can't call len(loader).
+                global_steps = upto * epoch_num + step + 1
+            else:
+                global_steps = len(loader) * epoch_num + step + 1
+
+            if constant_lr:
+                lr = constant_lr
+                for param_group in opt.param_groups:
+                    param_group['lr'] = lr
+            elif custom_lr_lambda:
+                lr_scheduler = None
+                lr = custom_lr_lambda(global_steps)
+                for param_group in opt.param_groups:
+                    param_group['lr'] = lr
+            elif lr_scheduler is None:
+                t = warmups
+                if warmups < 1:  # A ratio.
+                    t = int(warmups * upto * epochs)
+
+                d_model = model.embed_size
+                lr = (d_model**-0.5) * min(
+                    (global_steps**-.5), global_steps * (t**-1.5))
+                for param_group in opt.param_groups:
+                    param_group['lr'] = lr
+            else:
+                # We'll call lr_scheduler.step() below.
+                lr = opt.param_groups[0]['lr']
+
+        if upto and step >= upto:
+            break
+
+        if isinstance(xb, list):
+            # This happens if using data.TensorDataset.
+            assert len(xb) == 1, xb
+            xb = xb[0]
+
+        xb = xb.float().to(train_utils.get_device(), non_blocking=True)
+
+        # Forward pass, potentially through several orderings.
+        xbhat = None
+        model_logits = []
+        num_orders_to_forward = 1
+        if split == 'test' and nsamples > 1:
+            # At test, we want to test the 'true' nll under all orderings.
+            num_orders_to_forward = nsamples
+
+        for i in range(num_orders_to_forward):
+            if hasattr(model, 'update_masks'):
+                # We want to update_masks even for first ever batch.
+                model.update_masks()
+
+            model_out = model(xb)
+            model_logits.append(model_out)
+            if xbhat is None:
+                xbhat = torch.zeros_like(model_out)
+            xbhat += model_out
+
+        if num_orders_to_forward == 1:
+            loss = model.nll(xbhat, xb, label_smoothing=label_smoothing).mean()
+        else:
+            # Average across orderings & then across minibatch.
+            #
+            #   p(x) = 1/N sum_i p_i(x)
+            #   log(p(x)) = log(1/N) + log(sum_i p_i(x))
+            #             = log(1/N) + logsumexp ( log p_i(x) )
+            #             = log(1/N) + logsumexp ( - nll_i (x) )
+            #
+            # Used only at test time.
+            logps = []  # [batch size, num orders]
+            assert len(model_logits) == num_orders_to_forward, len(model_logits)
+            for logits in model_logits:
+                # Note the minus.
+                logps.append(
+                    -model.nll(logits, xb, label_smoothing=label_smoothing))
+            logps = torch.stack(logps, dim=1)
+            logps = logps.logsumexp(dim=1) + torch.log(
+                torch.tensor(1.0 / nsamples, device=logps.device))
+            loss = (-logps).mean()
+
+        losses.append(loss.detach().item())
+
+        if split == 'train':
+            opt.zero_grad()
+            loss.backward()
+            l2_grad_norm = TotalGradNorm(model.parameters())
+
+            opt.step()
+            if lr_scheduler is not None:
+                lr_scheduler.step()
+
+            loss_bits = loss.item() / np.log(2)
+
+            # Number of tuples processed in this epoch so far.
+            ntuples = (step + 1) * batch_size
+            if use_meters:
+                dur = time.time() - begin_time
+                lr_meter.update(lr)
+                tups_meter.update(ntuples)
+                loss_meter.update(loss_bits)
+                dur_meter.update(dur)
+                train_throughput.update(ntuples / dur)
+
+            if summary_writer is not None:
+                wandb.log({
+                    'train/lr': lr,
+                    'train/tups': ntuples,
+                    'train/tups_per_sec': ntuples / dur,
+                    'train/nll': loss_bits,
+                    'train/global_step': global_steps,
+                    'train/l2_grad_norm': l2_grad_norm,
+                })
+                summary_writer.add_scalar('train/lr',
+                                          lr,
+                                          global_step=global_steps)
+                summary_writer.add_scalar('train/tups',
+                                          ntuples,
+                                          global_step=global_steps)
+                summary_writer.add_scalar('train/tups_per_sec',
+                                          ntuples / dur,
+                                          global_step=global_steps)
+                summary_writer.add_scalar('train/nll',
+                                          loss_bits,
+                                          global_step=global_steps)
+
+            if step % log_every == 0:
+                if table_bits:
+                    print(
+                        'Epoch {} Iter {}, {} entropy gap {:.4f} bits (loss {:.3f}, data {:.3f}) {:.5f} lr, {} tuples seen ({} tup/s)'
+                        .format(
+                            epoch_num, step, split,
+                            loss.item() / np.log(2) - table_bits,
+                            loss.item() / np.log(2), table_bits, lr,
+                            utils.HumanFormat(ntuples),
+                            utils.HumanFormat(ntuples /
+                                              (time.time() - begin_time))))
+                elif not use_meters:
+                    print(
+                        'Epoch {} Iter {}, {} loss {:.3f} bits/tuple, {:.5f} lr'
+                        .format(epoch_num, step, split,
+                                loss.item() / np.log(2), lr))
+
+        if verbose:
+            print('%s epoch average loss: %f' % (split, np.mean(losses)))
+
+        batch_time.update((time.time() - t1) * 1e3)
+        t1 = time.time()
+        if split == 'train' and step % log_every == 0 and use_meters:
+            progress.display(step)
+
+    if return_losses:
+        return losses
+    return np.mean(losses)
+
+
+def MakeMade(
+        table,
+        scale,
+        layers,
+        cols_to_train,
+        seed,
+        factor_table=None,
+        fixed_ordering=None,
+        special_orders=0,
+        order_content_only=True,
+        order_indicators_at_front=True,
+        inv_order=True,
+        residual=True,
+        direct_io=True,
+        input_encoding='embed',
+        output_encoding='embed',
+        embed_size=32,
+        dropout=True,
+        grouped_dropout=False,
+        per_row_dropout=False,
+        fixed_dropout_ratio=False,
+        input_no_emb_if_leq=False,
+        embs_tied=True,
+        resmade_drop_prob=0.,
+        # Join specific:
+        num_joined_tables=None,
+        table_dropout=None,
+        table_num_columns=None,
+        table_column_types=None,
+        table_indexes=None,
+        table_primary_index=None,
+        # DMoL
+        num_dmol=0,
+        scale_input=False,
+        dmol_cols=[]):
+    dmol_col_indexes = []
+    if dmol_cols:
+        for i in range(len(cols_to_train)):
+            if cols_to_train[i].name in dmol_cols:
+                dmol_col_indexes.append(i)
+
+    model = made.MADE(
+        nin=len(cols_to_train),
+        hidden_sizes=[scale] *
+        layers if layers > 0 else [512, 256, 512, 128, 1024],
+        nout=sum([c.DistributionSize() for c in cols_to_train]),
+        num_masks=max(1, special_orders),
+        natural_ordering=True,
+        input_bins=[c.DistributionSize() for c in cols_to_train],
+        do_direct_io_connections=direct_io,
+        input_encoding=input_encoding,
+        output_encoding=output_encoding,
+        embed_size=embed_size,
+        input_no_emb_if_leq=input_no_emb_if_leq,
+        embs_tied=embs_tied,
+        residual_connections=residual,
+        factor_table=factor_table,
+        seed=seed,
+        fixed_ordering=fixed_ordering,
+        resmade_drop_prob=resmade_drop_prob,
+
+        # Wildcard skipping:
+        dropout_p=dropout,
+        fixed_dropout_p=fixed_dropout_ratio,
+        grouped_dropout=grouped_dropout,
+        learnable_unk=True,
+        per_row_dropout=per_row_dropout,
+
+        # DMoL
+        num_dmol=num_dmol,
+        scale_input=scale_input,
+        dmol_col_indexes=dmol_col_indexes,
+
+        # Join support.
+        num_joined_tables=num_joined_tables,
+        table_dropout=table_dropout,
+        table_num_columns=table_num_columns,
+        table_column_types=table_column_types,
+        table_indexes=table_indexes,
+        table_primary_index=table_primary_index,
+    ).to(train_utils.get_device())
+
+    if special_orders > 0:
+        orders = []
+
+        if order_content_only:
+            print('Leaving out virtual columns from orderings')
+            cols = [c for c in cols_to_train if not c.name.startswith('__')]
+            inds_cols = [c for c in cols_to_train if c.name.startswith('__in_')]
+            num_indicators = len(inds_cols)
+            num_content, num_virtual = len(cols), len(cols_to_train) - len(cols)
+
+            # Data: { content }, { indicators }, { fanouts }.
+            for i in range(special_orders):
+                rng = np.random.RandomState(i + 1)
+                content = rng.permutation(np.arange(num_content))
+                inds = rng.permutation(
+                    np.arange(num_content, num_content + num_indicators))
+                fanouts = rng.permutation(
+                    np.arange(num_content + num_indicators, len(cols_to_train)))
+
+                if order_indicators_at_front:
+                    # Model: { indicators }, { content }, { fanouts },
+                    # permute each bracket independently.
+                    order = np.concatenate(
+                        (inds, content, fanouts)).reshape(-1,)
+                else:
+                    # Model: { content }, { indicators }, { fanouts }.
+                    # permute each bracket independently.
+                    order = np.concatenate(
+                        (content, inds, fanouts)).reshape(-1,)
+                assert len(np.unique(order)) == len(cols_to_train), order
+                orders.append(order)
+        else:
+            # Permute content & virtual columns together.
+            for i in range(special_orders):
+                orders.append(
+                    np.random.RandomState(i + 1).permutation(
+                        np.arange(len(cols_to_train))))
+
+        if factor_table:
+            # Correct for subvar ordering.
+            for i in range(special_orders):
+                # This could have [..., 6, ..., 4, ..., 5, ...].
+                # So we map them back into:
+                # This could have [..., 4, 5, 6, ...].
+                # Subvars have to be in order and also consecutive
+                order = orders[i]
+                for orig_col, sub_cols in factor_table.fact_col_mapping.items():
+                    first_subvar_index = cols_to_train.index(sub_cols[0])
+                    print('Before', order)
+                    for j in range(1, len(sub_cols)):
+                        subvar_index = cols_to_train.index(sub_cols[j])
+                        order = np.delete(order,
+                                          np.argwhere(order == subvar_index))
+                        order = np.insert(
+                            order,
+                            np.argwhere(order == first_subvar_index)[0][0] + j,
+                            subvar_index)
+                    orders[i] = order
+                    print('After', order)
+
+        print('Special orders', np.array(orders))
+
+        if inv_order:
+            for i, order in enumerate(orders):
+                orders[i] = np.asarray(utils.InvertOrder(order))
+            print('Inverted special orders:', orders)
+
+        model.orderings = orders
+
+    return model
+
+
 
 def RunNegativeGradEpoch(split,
               model,

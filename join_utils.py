@@ -7,12 +7,30 @@ import re
 import hashlib
 import networkx as nx
 
+from unlearning.dataset import unlearningTableName
+
 # If join_graph is null, it will be deduced from join_keys.
-JoinSpec = collections.namedtuple("JoinSpec", [
-    "join_tables", "join_keys", "join_clauses", "join_graph", "join_tree",
-    "join_root", "join_how", "join_name",
-    'filter'
-])
+# JoinSpec = collections.namedtuple("JoinSpec", [
+#     "join_tables", "join_keys", "join_clauses", "join_graph", "join_tree",
+#     "join_root", "join_how", "join_name"
+# ])
+class JoinSpec:
+    def __init__(self, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters=None):
+        self.join_tables = join_tables
+        self.join_keys = join_keys
+        self.join_clauses = join_clauses
+        self.join_graph = join_graph
+        self.join_tree = join_tree
+        self.join_root = join_root
+        self.join_how = join_how
+        self.join_name = join_name
+        self.filters = filters
+        if filters is not None:
+            for i in range(len(self.join_tables)):
+                filter = filters.get(self.join_tables[i], None)
+                if filter:
+                    remain, deleted = unlearningTableName(self.join_tables[i], filter)
+                    self.join_tables[i] = remain
 
 
 def match_join_clause_or_fail(clause):
@@ -104,9 +122,9 @@ def get_unlearning_join_spec(config):
     """
     需要对unlearning的参数进行重新构造
     """
-    filter = config.get("filter")
-    if filter is None:
-        Exception("filter is required")
+    filters = config.get("filters")
+    if filters is None:
+        Exception("filters is required")
     join_clauses = config.get("join_clauses")
     if join_clauses is None:
         join_clauses = _infer_join_clauses(config["join_tables"],
@@ -124,6 +142,6 @@ def get_unlearning_join_spec(config):
         join_tree=dg,
         join_root=config["join_root"],
         join_how=config["join_how"],
-        join_name="{}-{}".format(config.get("join_name"), join_hash),
-        filter=filter
+        join_name="{}-unlearning-{}".format(config.get("join_name"), join_hash),
+        filters=filters
     )

@@ -6,20 +6,24 @@ import pandas as pd
 from typing import List
 
 from common import CsvTable
+from unlearning.filter import FilterType
 
 golbal_filter_path = './datasets/job/filter/'
 
 def filter2str(filter):
-    if filter['type'] == 'equality':
-        return '{}_{}_{}'.format(filter['att'], filter['type'], filter['val'])
-    elif filter['type'] == 'range_full':
-        return '{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'])
-    elif filter['type'] == 'range_selective':
-        return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], 'selective')
+    if filter['type'] == FilterType.EQUALITY:
+        return '{}_{}_{}'.format(filter['att'], filter['type'].value, filter['val'])
+    elif filter['type'] == FilterType.RANGE_FULL:
+        return '{}_{}_{}_{}'.format(filter['att'], filter['type'].value, filter['min_val'], filter['max_val'])
+    elif filter['type'] == FilterType.RANGE_SELECTIVE:
+        return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'].value, filter['min_val'], filter['max_val'], 'selective')
     else:
         raise ValueError('Filter unkown!')
+    
+def unlearningTableName(table_name, filter):
+    return '{}{}_remain_{}.csv'.format(golbal_filter_path, table_name, filter2str(filter)), '{}{}_deleted_{}.csv'.format(golbal_filter_path, table_name, filter2str(filter))
 
-def filterDataset(filters, tables: List['CsvTable', None], frac=0.1):
+def filterDataset(filters, tables: List['CsvTable'], frac=0.1):
     '''
         filters的参数设计为第一层表示表名，第二层表示过滤的方式
         这里的过滤方式有三种，分别是equality, range_full, range_selective
@@ -39,19 +43,29 @@ def filterDataset(filters, tables: List['CsvTable', None], frac=0.1):
             remain.append(table)
             deleted.append(None)
             continue
-        data = table.data
         # 特殊处理，如果att是FIRST_COLUMN，那么我们默认取第一个
         if filter['att'] == 'FIRST_COLUMN':
-            filter['att'] = data.columns[0]
-
-        if filter['type'] == 'equality':
+            filter['att'] = table.data.columns[0]
+                # 如果已经存在了，那么直接读取
+        try:
+            remain_data = pd.read_csv(reamin_csv_path)
+            deleted_data = pd.read_csv(deleted_csv_path)
+            remain.append(CsvTable(table.name, remain_data))
+            deleted.append(CsvTable(table.name, deleted_data))
+            continue
+        except:
+            pass
+        data = table.data
+        reamin_csv_path, deleted_csv_path = unlearningTableName(table.name, filter)
+        
+        if filter['type'] == FilterType.EQUALITY:
             deleted_data = data[data[filter['att']] == filter['val']]
-        elif filter['type'] == 'range_full':
+        elif filter['type'] == FilterType.RANGE_FULL:
             deleted_data = data[
                         ((data[filter['att']] >= filter['min_val'])
                         & (data[filter['att']] <= filter['max_val']))
                     ]
-        elif filter['type'] == 'range_selective':
+        elif filter['type'] == FilterType.RANGE_SELECTIVE:
             deleted_data = data[
                         ((data[filter['att']] >= filter['min_val'])
                         & (data[filter['att']] <= filter['max_val']))
@@ -63,12 +77,10 @@ def filterDataset(filters, tables: List['CsvTable', None], frac=0.1):
             raise ValueError('Filter unkown!')
         deleted_data = deleted_data.sample(frac=frac)
         remain_data = data[~data.index.isin(deleted_data.index)]
-        remain.append(CsvTable(table.name, remain_data))
-        deleted.append(CsvTable(table.name, deleted_data))
+        remain.append(CsvTable(table.name, remain_data, cols=data.columns, type_casts={}))
+        deleted.append(CsvTable(table.name, deleted_data, cols=data.columns, type_casts={}))
         # 存入filter文件夹
-        reamin_csv_path = '{}{}_remain_{}.csv'.format(golbal_filter_path, table.name, filter2str(filter))
         remain_data.to_csv(reamin_csv_path, index=False)
-        deleted_csv_path = '{}{}_deleted_{}.csv'.format(golbal_filter_path, table.name, filter2str(filter))
         deleted_data.to_csv(deleted_csv_path, index=False)
         
     return remain, deleted
