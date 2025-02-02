@@ -20,7 +20,7 @@ from unlearning.dataset import unlearningTableName
 
 
 class JoinSpec:
-    def __init__(self, data_dir, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters=None):
+    def __init__(self, data_dir, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters={}):
         self.data_dir = data_dir
         self.join_tables = join_tables
         self.join_keys = join_keys
@@ -40,7 +40,7 @@ class JoinSpec:
         json.dump(filters, open(cache_file, 'w'))
 
         for i in range(len(self.join_tables)):
-            filter = (filters or {}).get(self.join_tables[i], None)
+            filter = filters.get(self.join_tables[i], None)
             if filter:
                 remain, deleted = unlearningTableName(
                     self.join_tables[i], filter)

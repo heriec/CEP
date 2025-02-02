@@ -16,7 +16,6 @@ from ray.tune import logger as tune_logger
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils import data
 import wandb
 
 import common
@@ -33,7 +32,7 @@ from unlearning.dataset import filterDataset
 from unlearning.filter import get_filter_Spec
 import utils
 
-wandb.mode="dryrun"
+wandb.mode = "dryrun"
 
 parser = argparse.ArgumentParser()
 
@@ -61,7 +60,20 @@ parser.add_argument('--filter',
                     type=str,
                     required=False,
                     help='unlearning args')
+
+parser.add_argument('--mode',
+                    default='negatgrad',
+                    type=str,
+                    required=False,
+                    help='unlearning args')
+
+parser.add_argument('--alpha',
+                    default=0.5,
+                    type=float,
+                    required=False,
+                    help='unlearning args')
 args = parser.parse_args()
+
 
 class DataParallelPassthrough(torch.nn.DataParallel):
     """Wraps a model with nn.DataParallel and provides attribute accesses."""
@@ -111,7 +123,7 @@ def run_epoch(split,
     losses = []
 
     if loader is None:
-        loader = data.DataLoader(dataset,
+        loader = torch.utils.data.DataLoader(dataset,
                                  batch_size=batch_size,
                                  shuffle=(split == 'train'))
 
@@ -150,7 +162,7 @@ def run_epoch(split,
         data_time.update((time.time() - t1) * 1e3)
 
         if split == 'train':
-            if isinstance(dataset, data.IterableDataset):
+            if isinstance(dataset, torch.utils.data.IterableDataset):
                 # Can't call len(loader).
                 global_steps = upto * epoch_num + step + 1
             else:
@@ -220,7 +232,8 @@ def run_epoch(split,
             #
             # Used only at test time.
             logps = []  # [batch size, num orders]
-            assert len(model_logits) == num_orders_to_forward, len(model_logits)
+            assert len(model_logits) == num_orders_to_forward, len(
+                model_logits)
             for logits in model_logits:
                 # Note the minus.
                 logps.append(
@@ -393,9 +406,11 @@ def MakeMade(
         if order_content_only:
             print('Leaving out virtual columns from orderings')
             cols = [c for c in cols_to_train if not c.name.startswith('__')]
-            inds_cols = [c for c in cols_to_train if c.name.startswith('__in_')]
+            inds_cols = [
+                c for c in cols_to_train if c.name.startswith('__in_')]
             num_indicators = len(inds_cols)
-            num_content, num_virtual = len(cols), len(cols_to_train) - len(cols)
+            num_content, num_virtual = len(
+                cols), len(cols_to_train) - len(cols)
 
             # Data: { content }, { indicators }, { fanouts }.
             for i in range(special_orders):
@@ -459,45 +474,42 @@ def MakeMade(
     return model
 
 
-
 def RunNegativeGradEpoch(split,
-              model,
-              opt,
-              remain_data,
-              val_data=None,
-              deleted_data=None,
-              batch_size=100,
-              del_batch_size=100,
-              upto=None,
-              epoch_num=None,
-              epochs=1,
-              verbose=False,
-              log_every=10,
-              return_losses=False,
-              table_bits=None,
-              warmups=1000,
-              loader=None,
-              constant_lr=None,
-              use_meters=True,
-              summary_writer=None,
-              lr_scheduler=None,
-              custom_lr_lambda=None,
-              label_smoothing=0.0):
+                         model,
+                         opt,
+                         remain_data,
+                         val_data=None,
+                         deleted_data=None,
+                         batch_size=100,
+                         del_batch_size=100,
+                         upto=None,
+                         epoch_num=None,
+                         epochs=1,
+                         verbose=False,
+                         log_every=10,
+                         return_losses=False,
+                         table_bits=None,
+                         warmups=1000,
+                         loader=None,
+                         constant_lr=None,
+                         use_meters=True,
+                         summary_writer=None,
+                         lr_scheduler=None,
+                         custom_lr_lambda=None,
+                         label_smoothing=0.0):
     torch.set_grad_enabled(split == 'train')
     model.train() if split == 'train' else model.eval()
     dataset = remain_data if split == 'train' else val_data
     losses = []
 
-    
-    loader = data.DataLoader(dataset,
-                                batch_size=batch_size,
-                                shuffle=(split == 'train'))
+    loader = torch.utils.data.DataLoader(dataset,
+                             batch_size=batch_size,
+                             shuffle=(split == 'train'))
 
-    
     deleted_loader = torch.utils.data.DataLoader(deleted_data,
-                                         batch_size=del_batch_size,
-                                         shuffle=(split == 'train'))
-    
+                                                 batch_size=del_batch_size,
+                                                 shuffle=(split == 'train'))
+
     # How many orderings to run for the same batch?
     nsamples = 1
     if hasattr(model, 'orderings'):
@@ -533,7 +545,7 @@ def RunNegativeGradEpoch(split,
         data_time.update((time.time() - t1) * 1e3)
 
         if split == 'train':
-            if isinstance(dataset, data.IterableDataset):
+            if isinstance(dataset, torch.utils.data.IterableDataset):
                 # Can't call len(loader).
                 global_steps = upto * epoch_num + step + 1
             else:
@@ -601,8 +613,10 @@ def RunNegativeGradEpoch(split,
             delbhat += model_del_out
 
         if num_orders_to_forward == 1:
-            loss1 = model.nll(xbhat, xb, label_smoothing=label_smoothing).mean()
-            loss2 = model.nll(delbhat, delb, label_smoothing=label_smoothing).mean()
+            loss1 = model.nll(
+                xbhat, xb, label_smoothing=label_smoothing).mean()
+            loss2 = model.nll(
+                delbhat, delb, label_smoothing=label_smoothing).mean()
             loss = args.alpha*loss1 - (1-args.alpha)*loss2
         else:
             # Average across orderings & then across minibatch.
@@ -614,7 +628,8 @@ def RunNegativeGradEpoch(split,
             #
             # Used only at test time.
             logps1 = []  # [batch size, num orders]
-            assert len(model_logits) == num_orders_to_forward, len(model_logits)
+            assert len(model_logits) == num_orders_to_forward, len(
+                model_logits)
             for del_logits in model_logits:
                 # Note the minus.
                 logps1.append(
@@ -624,7 +639,8 @@ def RunNegativeGradEpoch(split,
                 torch.tensor(1.0 / nsamples, device=logps1.device))
             #! delete loss
             logps2 = []  # [batch size, num orders]
-            assert len(model_del_logits) == num_orders_to_forward, len(model_del_logits)
+            assert len(model_del_logits) == num_orders_to_forward, len(
+                model_del_logits)
             for del_logits in model_del_logits:
                 # Note the minus.
                 logps2.append(
@@ -632,8 +648,9 @@ def RunNegativeGradEpoch(split,
             logps2 = torch.stack(logps2, dim=1)
             logps2 = logps2.logsumexp(dim=1) + torch.log(
                 torch.tensor(1.0 / nsamples, device=logps2.device))
-            
-            loss = args.alpha*(-logps1).mean() - (1-args.alpha)*(-logps2).mean()
+
+            loss = args.alpha*(-logps1).mean() - \
+                (1-args.alpha)*(-logps2).mean()
 
         losses.append(loss.detach().item())
 
@@ -710,6 +727,7 @@ def RunNegativeGradEpoch(split,
         return losses
     return np.mean(losses)
 
+
 class NeuroCard(tune.Trainable):
 
     def _setup(self, config):
@@ -730,9 +748,9 @@ class NeuroCard(tune.Trainable):
         wandb_project = config['__run']
         wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
-                   sync_tensorboard=True,
-                   config=config,
-                   project=wandb_project)
+            sync_tensorboard=True,
+            config=config,
+            project=wandb_project)
 
         self.epoch = 0
 
@@ -759,7 +777,8 @@ class NeuroCard(tune.Trainable):
             loaded_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadImdb(t, data_dir=self.data_dir ,use_cols=self.use_cols)
+                table = datasets.LoadImdb(
+                    t, data_dir=self.data_dir, use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
             # 获取filters的json数据
@@ -774,7 +793,7 @@ class NeuroCard(tune.Trainable):
                 self.loader = loader
 
                 table_primary_index = [t.name for t in loaded_tables
-                                      ].index('title')
+                                       ].index('title')
 
                 table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
                     self.join_tables)
@@ -957,7 +976,7 @@ class NeuroCard(tune.Trainable):
                 word_size_bits=self.word_size_bits,
                 factorize_fanouts=self.factorize_fanouts)
 
-        loader = data.DataLoader(join_iter_dataset,
+        loader = torch.utils.data.DataLoader(join_iter_dataset,
                                  batch_size=self.bs,
                                  num_workers=self.loader_workers,
                                  worker_init_fn=lambda worker_id: np.random.
@@ -1028,7 +1047,8 @@ class NeuroCard(tune.Trainable):
                 }
             }
             args.update(self.transformer_args)
-            model = transformer.Transformer(**args).to(train_utils.get_device())
+            model = transformer.Transformer(
+                **args).to(train_utils.get_device())
         else:
             model = MakeMade(
                 table=table,
@@ -1126,7 +1146,7 @@ class NeuroCard(tune.Trainable):
                     self.model,
                     self.opt,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
-                    train_data=self.train_data,
+                    remain_data=self.train_data,
                     val_data=self.train_data,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
@@ -1283,7 +1303,8 @@ class NeuroCard(tune.Trainable):
             est_card = est.Query(cols, ops, vals)
             err = self.ErrorMetric(est_card, card)
             est.AddError(err, est_card, card)
-            print('{} {} (err={:.3f}) '.format(str(est), est_card, err), end='')
+            print('{} {} (err={:.3f}) '.format(
+                str(est), est_card, err), end='')
         print()
 
     def evaluate(self, num_queries, done, estimators=None):
@@ -1367,5 +1388,5 @@ if __name__ == '__main__':
     for e in E:
         per = get_filter_Spec(args.filter, e)
         experiments.update(per)
-    
+
     tune.run_experiments(experiments, concurrent=True)
