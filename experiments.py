@@ -97,6 +97,10 @@ BASE_CONFIG = {
     '_load_samples': None,
     'num_orderings': 1,
     'num_dmol': 0,
+
+    # unlearning
+    'mode': 'negatgrad',
+    'alpha': 0.9,
 }
 
 JOB_LIGHT_BASE = {

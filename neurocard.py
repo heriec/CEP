@@ -11,6 +11,7 @@ import pandas as pd
 from ray import tune
 from ray.tune import logger as tune_logger
 import torch
+from torch import nn
 from torch.utils import data
 import wandb
 
@@ -24,8 +25,6 @@ import made
 import train_utils
 import transformer
 import utils
-
-wandb.mode = "dryrun"
 
 class DataParallelPassthrough(torch.nn.DataParallel):
     """Wraps a model with nn.DataParallel and provides attribute accesses."""
@@ -443,6 +442,7 @@ class NeuroCard(tune.Trainable):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
+        wandb.mode = "dryrun"
         wandb_project = config['__run']
         wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
