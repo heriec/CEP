@@ -759,7 +759,7 @@ class NeuroCard(tune.Trainable):
             loaded_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadImdb(t, use_cols=self.use_cols)
+                table = datasets.LoadImdb(t, data_dir=self.data_dir ,use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
             # 获取filters的json数据

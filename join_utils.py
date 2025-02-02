@@ -2,11 +2,14 @@
 """Utils for join graph metadata and handling."""
 
 import collections
+import json
+import os
 import re
 
 import hashlib
 import networkx as nx
 
+from common import CACHE_DIR
 from unlearning.dataset import unlearningTableName
 
 # If join_graph is null, it will be deduced from join_keys.
@@ -14,8 +17,11 @@ from unlearning.dataset import unlearningTableName
 #     "join_tables", "join_keys", "join_clauses", "join_graph", "join_tree",
 #     "join_root", "join_how", "join_name"
 # ])
+
+
 class JoinSpec:
-    def __init__(self, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters=None):
+    def __init__(self, data_dir, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters=None):
+        self.data_dir = data_dir
         self.join_tables = join_tables
         self.join_keys = join_keys
         self.join_clauses = join_clauses
@@ -25,12 +31,25 @@ class JoinSpec:
         self.join_how = join_how
         self.join_name = join_name
         self.filters = filters
-        if filters is not None:
-            for i in range(len(self.join_tables)):
-                filter = filters.get(self.join_tables[i], None)
-                if filter:
-                    remain, deleted = unlearningTableName(self.join_tables[i], filter)
-                    self.join_tables[i] = remain
+        self.load_table_alias = []
+        cache_folder = os.path.join(CACHE_DIR, self.join_name)
+        # 生成一个json存在这个文件夹下
+        if not os.path.exists(cache_folder):
+            os.makedirs(cache_folder)
+        cache_file = os.path.join(cache_folder, '0-filter.json')
+        json.dump(filters, open(cache_file, 'w'))
+
+        for i in range(len(self.join_tables)):
+            filter = (filters or {}).get(self.join_tables[i], None)
+            if filter:
+                remain, deleted = unlearningTableName(
+                    self.join_tables[i], filter)
+                load_table_path = os.path.join(self.data_dir, 'filter', remain)
+                self.load_table_alias.append(load_table_path)
+            else:
+                load_table_path = os.path.join(
+                    self.data_dir, self.join_tables[i])
+                self.load_table_alias.append(load_table_path)
 
 
 def match_join_clause_or_fail(clause):
@@ -107,6 +126,7 @@ def get_join_spec(config):
         str([join_clauses, config["join_root"],
              config["join_how"]]).encode()).hexdigest()[:8]
     return JoinSpec(
+        data_dir=config["data_dir"],
         join_tables=config["join_tables"],
         join_keys=config["join_keys"],
         join_clauses=join_clauses,
@@ -134,7 +154,10 @@ def get_unlearning_join_spec(config):
     join_hash = hashlib.sha1(
         str([join_clauses, config["join_root"],
              config["join_how"]]).encode()).hexdigest()[:8]
+    filter_hash = hashlib.sha1(
+        str(filters).encode()).hexdigest()[:8]
     return JoinSpec(
+        data_dir=config["data_dir"],
         join_tables=config["join_tables"],
         join_keys=config["join_keys"],
         join_clauses=join_clauses,
@@ -142,6 +165,7 @@ def get_unlearning_join_spec(config):
         join_tree=dg,
         join_root=config["join_root"],
         join_how=config["join_how"],
-        join_name="{}-unlearning-{}".format(config.get("join_name"), join_hash),
+        join_name="{}-unlearning-{}-{}".format(
+            config.get("join_name"), join_hash, filter_hash),
         filters=filters
     )

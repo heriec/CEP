@@ -7,9 +7,9 @@ import glog as log
 import numpy as np
 import pandas as pd
 
+from common import CACHE_DIR
 import datasets
 
-CACHE_DIR = "./cache"
 
 TOY_TABLES = {
     "A": pd.DataFrame({"x": [1, 2, 3]}),
@@ -56,7 +56,7 @@ def save_result(filename, subdir=None, description="result"):
     return decorator
 
 
-def load_table(table, data_dir="datasets/job", **kwargs):
+def load_table(table, load_table, save_dir, data_dir="datasets/job", **kwargs):
     if table in TOY_TABLES:
         return TOY_TABLES[table]
 
@@ -67,11 +67,11 @@ def load_table(table, data_dir="datasets/job", **kwargs):
     if usecols is None:
         usecols = ["ALL"]
 
-    @save_result("{}-{}.df".format(table, "-".join(usecols)),
+    @save_result("{}-{}.df".format(table, "-".join(usecols)), subdir=save_dir,
                  description=f"dataframe of `{table}`")
     def work():
         print(table, kwargs)
-        return pd.read_csv(os.path.join(data_dir, f"{table}.csv"),
+        return pd.read_csv(f"{load_table}.csv",
                            escapechar="\\",
                            low_memory=False,
                            **kwargs)

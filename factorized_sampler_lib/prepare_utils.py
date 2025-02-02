@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import ray
 
+from common import CACHE_DIR
 from factorized_sampler_lib import data_utils
 from factorized_sampler_lib import rustlib
 import join_utils
@@ -105,8 +106,9 @@ def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
 
 def get_join_count_tables(join_spec):
     base_count_tables_dict = {
-        table: get_base_count_table.remote(join_spec.join_name, table, keys)
-        for table, keys in join_spec.join_keys.items()
+        table: get_base_count_table.remote(
+            join_spec.join_name, table, join_spec.load_table_alias[i], keys)
+        for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     join_count_tables_dict = {}
     # FIXME: properly traverse the tree via bottom-up order.
@@ -125,12 +127,14 @@ def get_join_count_tables(join_spec):
 
 
 @ray.remote
-def get_base_count_table(join_name, table, keys):
+def get_base_count_table(join_name, table, load_table, keys):
 
     @data_utils.save_result(f"{table}.bct", join_name,
                             f"base count table of `{table}`")
     def work(table, keys):
         df = data_utils.load_table(table,
+                                   load_table,
+                                   join_name,
                                    usecols=keys,
                                    dtype={k: pd.Int64Dtype() for k in keys})
         groupby_ss = df.groupby(keys).size()
@@ -188,15 +192,16 @@ def get_primary_key_groups(table, keys, df, join_spec):
 
 
 @ray.remote
-def load_data_table(table, join_keys):
-    return data_utils.load_table(table,
+def load_data_table(table, load_table, save_dir, join_keys):
+
+    return data_utils.load_table(table, load_table, save_dir,
                                  dtype={k: pd.Int64Dtype() for k in join_keys})
 
 
 def check_required_files(join_spec):
     for table in join_spec.join_tables:
         for f in [f"{table}.jct", f"{table}.pk.indices"]:
-            path = os.path.join(data_utils.CACHE_DIR, join_spec.join_name, f)
+            path = os.path.join(CACHE_DIR, join_spec.join_name, f)
             if not os.path.exists(path):
                 return False
     return True
@@ -204,7 +209,7 @@ def check_required_files(join_spec):
 
 def prepare(join_spec):
     """Prepares all required files for the factorized sampler.
-    
+
     The *.bct and *.jct files are in Feather format and can be loaded with
     pd.read_feather(). The *.indices files are in RON format and can be
     loaded in Rust.
@@ -213,7 +218,7 @@ def prepare(join_spec):
       the join keys used in the join spec. i.e.
 
         SELECT COUNT(*) FROM {table} GROUP BY {join keys}
-    
+
       This is only used to produce the factorized join count tables (*.jct).
 
     - {table}.jct: For every table, this is its factorized join count table.
@@ -229,7 +234,7 @@ def prepare(join_spec):
 
       This is a weighted distribution because each row has its own join count
       and should be sampled proportionately.
-      
+
     - {table}.pk.indices: The factorized sampler only produces samples of the
       join key columns. To fetch the data columns, one needs to pick a row
       from the original table that matches the join keys in this join sample.
@@ -247,15 +252,17 @@ def prepare(join_spec):
     jcts = get_join_count_tables(join_spec)
     dts = {
         # 这里重新读取了csv文件
-        table: load_data_table.remote(table, keys)
-        for table, keys in join_spec.join_keys.items()
+        table: load_data_table.remote(
+            table, join_spec.load_table_alias[i], join_spec.join_name, keys)
+        for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     jk_groups_weights = {
         table: get_join_key_groups.remote(table, jcts, join_spec)
         for table, jct in jcts.items()
     }
     pk_groups = {
-        table: get_primary_key_groups.remote(table, keys, dts[table], join_spec)
+        table: get_primary_key_groups.remote(
+            table, keys, dts[table], join_spec)
         for table, keys in join_spec.join_keys.items()
     }
 

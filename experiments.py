@@ -101,6 +101,7 @@ BASE_CONFIG = {
 
 JOB_LIGHT_BASE = {
     'dataset': 'imdb',
+    'data_dir': './datasets/job/',
     'join_tables': [
         'cast_info', 'movie_companies', 'movie_info', 'movie_keyword', 'title',
         'movie_info_idx'
