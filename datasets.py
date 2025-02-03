@@ -2,12 +2,14 @@
 import collections
 import os
 import pickle
+from typing import List
 
 import numpy as np
 import pandas as pd
 
 import collections
 from common import CsvTable
+
 
 class JoinOrderBenchmark(object):
     ALIAS_TO_TABLE_NAME = {
@@ -167,17 +169,17 @@ class JoinOrderBenchmark(object):
     # For JOB-light schema.
     TRUE_FULL_OUTER_CARDINALITY = {
         ('cast_info', 'movie_keyword', 'title'): 241319266,
-        ('cast_info', 'movie_companies', 'movie_info',\
+        ('cast_info', 'movie_companies', 'movie_info',
          'movie_info_idx', 'movie_keyword', 'title'): 2128877229383,
-        ('aka_title', 'cast_info', 'comp_cast_type', 'company_name',\
-         'company_type', 'complete_cast', 'info_type', 'keyword', \
-         'kind_type', 'link_type', 'movie_companies', 'movie_info', \
+        ('aka_title', 'cast_info', 'comp_cast_type', 'company_name',
+         'company_type', 'complete_cast', 'info_type', 'keyword',
+         'kind_type', 'link_type', 'movie_companies', 'movie_info',
          'movie_info_idx', 'movie_keyword', 'movie_link', 'title'): 11244784701309,
-        ('aka_name', 'aka_title', 'cast_info', 'char_name',\
-         'comp_cast_type__complete_cast__status_id', 'comp_cast_type__complete_cast__subject_id',\
-         'company_name', 'company_type', 'complete_cast', 'info_type__movie_info__info_type_id', \
-         'info_type__movie_info_idx__info_type_id', 'info_type__person_info__info_type_id', 'keyword',\
-         'kind_type', 'link_type', 'movie_companies', 'movie_info', 'movie_info_idx', 'movie_keyword',\
+        ('aka_name', 'aka_title', 'cast_info', 'char_name',
+         'comp_cast_type__complete_cast__status_id', 'comp_cast_type__complete_cast__subject_id',
+         'company_name', 'company_type', 'complete_cast', 'info_type__movie_info__info_type_id',
+         'info_type__movie_info_idx__info_type_id', 'info_type__person_info__info_type_id', 'keyword',
+         'kind_type', 'link_type', 'movie_companies', 'movie_info', 'movie_info_idx', 'movie_keyword',
          'movie_link', 'name', 'person_info', 'role_type', 'title'): 282014040554480
     }
 
@@ -221,79 +223,139 @@ class JoinOrderBenchmark(object):
         }
 
 
-def LoadImdb(table=None,
-             data_dir='./datasets/job/',
-             try_load_parsed=True,
-             use_cols='simple'):
-    """Loads IMDB tables with a specified set of columns.
+def TryLoad(table_name, filepath, use_cols=None, try_load_parsed=True, **kwargs):
+    """Try load from previously parsed (table, columns)."""
+    if use_cols:
+        cols_str = '-'.join(use_cols)
+        parsed_path = filepath[:-4] + '.{}.table'.format(cols_str)
+    else:
+        parsed_path = filepath[:-4] + '.table'
+    if try_load_parsed:
+        if os.path.exists(parsed_path):
+            arr = np.load(parsed_path, allow_pickle=True)
+            print('Loaded parsed Table from', parsed_path)
+            table = arr.item()
+            print(table)
+            return table
+    table = CsvTable(table_name, filepath, cols=use_cols, **kwargs)
+    if try_load_parsed:
+        np.save(open(parsed_path, 'wb'), table)
+        print('Saved parsed Table to', parsed_path)
+    return table
 
-    use_cols:
-      simple: only movie_id join keys (JOB-light)
-      content: + content columns (JOB-light-ranges)
-      multi: all join keys in JOB-M
-      full: all join keys in JOB-full
-      None: load all columns
 
-    Returns:
-      A single CsvTable if 'table' is specified, else a dict of CsvTables.
-    """
+def get_use_cols(filepath, use_cols):
+    if use_cols == 'simple':
+        return JoinOrderBenchmark.BASE_TABLE_PRED_COLS.get(filepath, None)
+    elif use_cols == 'content':
+        return JoinOrderBenchmark.ContentColumns().get(filepath, None)
+    elif use_cols == 'multi':
+        return JoinOrderBenchmark.JOB_M_PRED_COLS.get(filepath, None)
+    elif use_cols == 'full':
+        return JoinOrderBenchmark.JOB_FULL_PRED_COLS.get(filepath, None)
+    return None  # Load all.
+
+
+def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
-
-    def TryLoad(table_name, filepath, use_cols, **kwargs):
-        """Try load from previously parsed (table, columns)."""
-        if use_cols:
-            cols_str = '-'.join(use_cols)
-            parsed_path = filepath[:-4] + '.{}.table'.format(cols_str)
-        else:
-            parsed_path = filepath[:-4] + '.table'
-        if try_load_parsed:
-            if os.path.exists(parsed_path):
-                arr = np.load(parsed_path, allow_pickle=True)
-                print('Loaded parsed Table from', parsed_path)
-                table = arr.item()
-                print(table)
-                return table
-        table = CsvTable(
-            table_name,
-            filepath,
-            cols=use_cols,
-            **kwargs,
-        )
-        if try_load_parsed:
-            np.save(open(parsed_path, 'wb'), table)
-            print('Saved parsed Table to', parsed_path)
-        return table
-
-    def get_use_cols(filepath):
-        if use_cols == 'simple':
-            return JoinOrderBenchmark.BASE_TABLE_PRED_COLS.get(filepath, None)
-        elif use_cols == 'content':
-            return JoinOrderBenchmark.ContentColumns().get(filepath, None)
-        elif use_cols == 'multi':
-            return JoinOrderBenchmark.JOB_M_PRED_COLS.get(filepath, None)
-        elif use_cols == 'full':
-            return JoinOrderBenchmark.JOB_FULL_PRED_COLS.get(filepath, None)
-        return None  # Load all.
-
     if table:
         filepath = table + '.csv'
-        table = TryLoad(
-            table,
-            data_dir + filepath,
-            use_cols=get_use_cols(filepath),
-            type_casts={},
-            escapechar='\\',
-        )
+        table = TryLoad(table, data_dir + filepath, use_cols=get_use_cols(filepath,
+                        use_cols), try_load_parsed=try_load_parsed, type_casts={}, escapechar='\\')
         return table
 
     tables = {}
     for filepath in JoinOrderBenchmark.BASE_TABLE_PRED_COLS:
-        tables[filepath[0:-4]] = TryLoad(
-            filepath[0:-4],
-            data_dir + filepath,
-            use_cols=get_use_cols(filepath),
-            type_casts={},
-            escapechar='\\',
-        )
+        tables[filepath[0:-4]] = TryLoad(filepath[0:-4], data_dir + filepath, use_cols=get_use_cols(
+            filepath), try_load_parsed=try_load_parsed, type_casts={}, escapechar='\\')
 
     return tables
+
+def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
+    assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
+
+    filepath = table + '.csv'
+    use_cols = get_use_cols(filepath, use_cols)
+    filters = {} if filters is None else filters
+    filter = filters.get(table, None)
+    # 目前的如果这张表没有删除，那么我们直接返回这张表
+    if filter is None:
+        csv_table = TryLoad(table, data_dir + filepath,
+                            use_cols, type_casts={},  escapechar='\\')
+        return csv_table, csv_table
+    csv_table = TryLoad(table, data_dir + filepath, try_load_parsed=False,
+                        type_casts={},  escapechar='\\')
+    return filterTable(filter, csv_table, data_dir, use_cols)
+
+
+def filter2str(filter):
+    if filter['type'] == 'equality':
+        return '{}_{}_{}'.format(filter['att'], filter['type'], filter['val'])
+    elif filter['type'] == 'range_full':
+        return '{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'])
+    elif filter['type'] == 'range_selective':
+        return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], 'selective')
+    else:
+        raise ValueError('Filter unkown!')
+
+
+def unlearningTableName(table_name, filter):
+    return '{}_remain_{}'.format(table_name, filter2str(filter)), '{}_deleted_{}'.format(table_name, filter2str(filter))
+
+
+def filterTable(filter, table, data_dir, use_cols, frac=0.1):
+    '''
+        filters的参数设计为第一层表示表名，第二层表示过滤的方式
+        这里的过滤方式有三种，分别是equality, range_full, range_selective
+        equality表示直接过滤掉等于某个值的数据
+        range_full表示过滤掉某个范围内的数据
+        range_selective表示过滤掉某个范围内的数据，并且只保留其中的一部分
+        需要注意的是，在多表join操作过程中，如果我只删了一张表，其他表是没有删除的，那delted_data同样维度的数据应该怎么处理？
+        疑问：他们原本是如何连接的作为输入的？
+        解答：通过iter来迭代时不断采样
+        所以根据上述的情况，我们想到的是，每张删除的表的数据，其他部分都是删过正确的，所以如果我们删除了5张表，那这样的批次有5个直接concat（先这样想吧）
+    '''
+    # 特殊处理，如果att是FIRST_COLUMN，那么我们默认取第一个
+    if filter['att'] == 'FIRST_COLUMN':
+        filter['att'] = table.data.columns[0]
+        # 如果已经存在了，那么直接读取
+    reamin_table, deleted_table = unlearningTableName(table.name, filter)
+    reamin_csv_path = os.path.join(data_dir, 'filter', reamin_table+'.csv')
+    deleted_csv_path = os.path.join(data_dir, 'filter', deleted_table+'.csv')
+    if os.path.exists(reamin_csv_path) and os.path.exists(deleted_csv_path):
+        remain = TryLoad(table.name, reamin_csv_path, use_cols,
+                        type_casts={}, escapechar='\\')
+        deleted = TryLoad(table.name, deleted_csv_path, use_cols,
+                        type_casts={}, escapechar='\\')
+        return remain, deleted
+    data = table.data
+    if filter['type'] == 'equality':
+        deleted_data = data[data[filter['att']] == filter['val']]
+    elif filter['type'] == 'range_full':
+        deleted_data = data[
+            ((data[filter['att']] >= filter['min_val'])
+                & (data[filter['att']] <= filter['max_val']))
+        ]
+    elif filter['type'] == 'range_selective':
+        deleted_data = data[
+            ((data[filter['att']] >= filter['min_val'])
+                & (data[filter['att']] <= filter['max_val']))
+        ]
+
+        deleted_data = deleted_data[np.arange(len(deleted_data)) % 2 == 0]
+
+    else:
+        raise ValueError('Filter unkown!')
+    deleted_data = deleted_data.sample(frac=frac)
+    remain_data = data[~data.index.isin(deleted_data.index)]
+    # 存入filter文件夹
+    if not os.path.exists(os.path.join(data_dir, 'filter')):
+        os.makedirs(os.path.join(data_dir, 'filter'))
+    remain_data.to_csv(reamin_csv_path, index=False)
+    deleted_data.to_csv(deleted_csv_path, index=False)
+    remain = TryLoad(table.name, reamin_csv_path, use_cols,
+                        type_casts={}, escapechar='\\')
+    deleted = TryLoad(table.name, deleted_csv_path, use_cols,
+                        type_casts={}, escapechar='\\')
+
+    return remain, deleted

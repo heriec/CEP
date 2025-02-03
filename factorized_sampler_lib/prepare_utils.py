@@ -245,7 +245,6 @@ def prepare(join_spec):
       be equally likely to be sampled.
     """
     ray.init(ignore_reinit_error=True)
-    # 这里读取cache需要inject
     if check_required_files(join_spec):
         return
 

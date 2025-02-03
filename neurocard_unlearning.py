@@ -1,6 +1,7 @@
 """Tune-integrated training script for parallel experiments."""
 
 
+import copy
 from itertools import cycle
 import os
 import pprint
@@ -325,29 +326,30 @@ class NeuroCardUnlearning(NeuroCard):
         if self.dataset == 'imdb':
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
+            deleted_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadImdb(
-                    t, data_dir=self.data_dir, use_cols=self.use_cols)
-                table.data.info()
-                loaded_tables.append(table)
-            # 获取filters的json数据
-            filters = self.filters
-            remain_data, deleted_data = filterDataset(filters, loaded_tables)
+                remain, deleted = table = datasets.LoadTableDynamic(
+                    t, data_dir=self.data_dir, filters=self.filters, use_cols=self.use_cols)
+                loaded_tables.append(remain)
+                deleted_tables.append(deleted)
             if len(self.join_tables) > 1:
-                join_spec, join_iter_dataset, loader, table = self.MakeSamplerDatasetLoader(
-                    loaded_tables)
+                join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoader(
+                    loaded_tables, deleted_tables)
 
                 self.join_spec = join_spec
-                self.train_data = join_iter_dataset
-                self.loader = loader
+                self.train_data = join_iter_remain_dataset
+                self.deleted_data = join_iter_deleted_dataset
 
-                table_primary_index = [t.name for t in loaded_tables
-                                       ].index('title')
+                # table_primary_index = [t.name for t in loaded_tables
+                #                        ].index('title')
 
-                table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
-                    self.join_tables)
-                self.train_data.cardinality = table.cardinality
+                # table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
+                #     self.join_tables)
+                # self.train_data.cardinality = table.cardinality
+                table_primary_index = [t.name for t in loaded_tables].index(
+                    self.join_spec.join_root)
+                table.cardinality = self.train_data.sampler.join_card
 
                 print('rows in full join', table.cardinality,
                       'cols in full join', len(table.columns), 'cols:', table)
@@ -455,17 +457,27 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
 
-    def MakeSamplerDatasetLoader(self, loaded_tables):
+    def MakeSamplerDatasetLoader(self, loaded_tables, deleted_tables):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
         join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
         if self.sampler == 'fair_sampler':
             klass = fair_sampler.FairSamplerIterDataset
         else:
-            klass = factorized_sampler.FactorizedSamplerIterDataset
-        join_iter_dataset = klass(
+            klass_remain = factorized_sampler.RemainFactorizedSamplerIterDataset
+            klass_deleted = factorized_sampler.DeletedFactorizedSamplerIterDataset
+        join_iter_remain_dataset = klass_remain(
             loaded_tables,
-            join_spec,
+            copy.deepcopy(join_spec),
+            sample_batch_size=self.sampler_batch_size,
+            disambiguate_column_names=True,
+            # Only initialize the sampler if training.
+            initialize_sampler=self.checkpoint_to_load is None,
+            save_samples=self._save_samples,
+            load_samples=self._load_samples)
+        join_iter_deleted_dataset = klass_deleted(
+            deleted_tables,
+            copy.deepcopy(join_spec),
             sample_batch_size=self.sampler_batch_size,
             disambiguate_column_names=True,
             # Only initialize the sampler if training.
@@ -475,25 +487,25 @@ class NeuroCardUnlearning(NeuroCard):
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
-                                    sample_from_join_dataset=join_iter_dataset)
+                                    sample_from_join_dataset=join_iter_remain_dataset)
 
         if self.factorize:
-            join_iter_dataset = common.FactorizedSampleFromJoinIterDataset(
-                join_iter_dataset,
+            join_iter_remain_dataset = common.FactorizedSampleFromJoinIterDataset(
+                join_iter_remain_dataset,
+                base_table=table,
+                factorize_blacklist=self.dmol_cols if self.num_dmol else
+                self.factorize_blacklist if self.factorize_blacklist else [],
+                word_size_bits=self.word_size_bits,
+                factorize_fanouts=self.factorize_fanouts)
+            join_iter_deleted_dataset = common.FactorizedSampleFromJoinIterDataset(
+                join_iter_deleted_dataset,
                 base_table=table,
                 factorize_blacklist=self.dmol_cols if self.num_dmol else
                 self.factorize_blacklist if self.factorize_blacklist else [],
                 word_size_bits=self.word_size_bits,
                 factorize_fanouts=self.factorize_fanouts)
 
-        loader = torch.utils.data.DataLoader(join_iter_dataset,
-                                             batch_size=self.bs,
-                                             num_workers=self.loader_workers,
-                                             worker_init_fn=lambda worker_id: np.random.
-                                             seed(np.random.get_state()
-                                                  [1][0] + worker_id),
-                                             pin_memory=True)
-        return join_spec, join_iter_dataset, loader, table
+        return join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table
 
     def _train(self):
         if self.checkpoint_to_load or self.eval_join_sampling:
@@ -516,6 +528,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.opt,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
                     remain_data=self.train_data,
+                    deleted_data=self.deleted_data,
                     val_data=self.train_data,
                     batch_size=self.bs,
                     epoch_num=self.epoch,

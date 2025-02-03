@@ -32,6 +32,7 @@ class JoinSpec:
         self.join_name = join_name
         self.filters = filters
         self.load_table_alias = []
+        self.load_deleted_table_alias = []
         cache_folder = os.path.join(CACHE_DIR, self.join_name)
         # 生成一个json存在这个文件夹下
         if not os.path.exists(cache_folder):
@@ -46,10 +47,13 @@ class JoinSpec:
                     self.join_tables[i], filter)
                 load_table_path = os.path.join(self.data_dir, 'filter', remain)
                 self.load_table_alias.append(load_table_path)
+                load_deleted_table_path = os.path.join(self.data_dir, 'filter', deleted)
+                self.load_deleted_table_alias.append(load_deleted_table_path)
             else:
                 load_table_path = os.path.join(
                     self.data_dir, self.join_tables[i])
                 self.load_table_alias.append(load_table_path)
+                self.load_deleted_table_alias.append(None)
 
 
 def match_join_clause_or_fail(clause):
