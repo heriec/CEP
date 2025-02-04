@@ -3,6 +3,7 @@
 
 import copy
 from itertools import cycle
+import json
 import os
 import pprint
 import time
@@ -10,6 +11,7 @@ import time
 import numpy as np
 from ray.tune import logger as tune_logger
 import torch
+from torch.utils.data import DataLoader, IterableDataset
 import wandb
 
 import common
@@ -20,7 +22,6 @@ import join_utils
 from neurocard import DataParallelPassthrough, NeuroCard, TotalGradNorm, run_epoch
 import train_utils
 import transformer
-from unlearning.dataset import filterDataset
 import utils
 
 
@@ -50,16 +51,11 @@ def RunNegativeGradEpoch(split,
                          alpha=0.5):
     torch.set_grad_enabled(split == 'train')
     model.train() if split == 'train' else model.eval()
-    dataset = remain_data if split == 'train' else val_data
+    dataset = remain_data
     losses = []
 
-    loader = torch.utils.data.DataLoader(dataset,
-                                         batch_size=batch_size,
-                                         shuffle=(split == 'train'))
-
-    deleted_loader = torch.utils.data.DataLoader(deleted_data,
-                                                 batch_size=del_batch_size,
-                                                 shuffle=(split == 'train'))
+    loader = DataLoader(dataset, batch_size=batch_size)
+    deleted_loader = DataLoader(deleted_data, batch_size=del_batch_size)
 
     # How many orderings to run for the same batch?
     nsamples = 1
@@ -96,7 +92,7 @@ def RunNegativeGradEpoch(split,
         data_time.update((time.time() - t1) * 1e3)
 
         if split == 'train':
-            if isinstance(dataset, torch.utils.data.IterableDataset):
+            if isinstance(dataset, IterableDataset):
                 # Can't call len(loader).
                 global_steps = upto * epoch_num + step + 1
             else:
@@ -125,6 +121,8 @@ def RunNegativeGradEpoch(split,
                 # We'll call lr_scheduler.step() below.
                 lr = opt.param_groups[0]['lr']
 
+        if upto and step >= upto:
+            break
         if isinstance(xb, list):
             # This happens if using data.TensorDataset.
             assert len(xb) == 1, xb
@@ -527,7 +525,7 @@ class NeuroCardUnlearning(NeuroCard):
                            self.epochs_per_iteration)):
             if self.mode == 'negatgrad':
                 mean_epoch_train_loss = RunNegativeGradEpoch(
-                    'unlearn',
+                    'train',
                     self.model,
                     self.opt,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
@@ -589,3 +587,45 @@ class NeuroCardUnlearning(NeuroCard):
             self._maybe_check_asserts(results, returns)
 
         return returns
+
+    def _save(self, tmp_checkpoint_dir):
+        if self.checkpoint_to_load or not self.save_checkpoint_at_end:
+            return {}
+        self.join_spec
+        unlearning_model_folder = os.path.join(
+            'models', self.join_spec.join_name)
+        if not os.path.exists(unlearning_model_folder):
+            os.makedirs(unlearning_model_folder)
+        json.dump(self.join_spec.filters, open(os.path.join(
+            unlearning_model_folder, '0-filter.json'), 'w'))
+
+        # NOTE: see comment at ReportModel() call site about model size.
+        if self.fixed_ordering is None:
+            if self.seed is not None:
+                PATH = '{}/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}.pt'.format(unlearning_model_folder,
+                                                                                 self.dataset, self.mb, self.model.model_bits,
+                                                                                 self.model.name(), self.epoch, self.seed)
+            else:
+                PATH = '{}/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-{}.pt'.format(unlearning_model_folder,
+                                                                                    self.dataset, self.mb, self.model.model_bits,
+                                                                                    self.model.name(), self.epoch, self.seed, time.time())
+        else:
+            PATH = '{}/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-order{}.pt'.format(unlearning_model_folder,
+                                                                                     self.dataset, self.mb, self.model.model_bits, self.model.name(),
+                                                                                     self.epoch, self.seed,
+                                                                                     str(self.order_seed) if self.order_seed is not None else
+                                                                                     '_'.join(map(str, self.fixed_ordering))[:60])
+
+        if self.dataset == 'imdb':
+            tuples_seen = self.bs * self.max_steps * self.epochs
+            PATH = PATH.replace(
+                '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
+
+            if len(self.join_tables) == 1:
+                PATH = PATH.replace('imdb',
+                                    'indep-{}'.format(self.join_tables[0]))
+
+        torch.save(self.model.state_dict(), PATH)
+        wandb.save(PATH)
+        print('Saved to:', PATH)
+        return {'path': PATH}

@@ -100,7 +100,7 @@ BASE_CONFIG = {
 
     # unlearning
     'mode': 'negatgrad',
-    'alpha': 0.9,
+    'alpha': 0.9999,
 }
 
 JOB_LIGHT_BASE = {
