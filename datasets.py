@@ -282,13 +282,11 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
     if filter is None:
         # 需要两个对象，一个是原始的，一个是删除的，否则后期会被修改
         csv_table_1 = TryLoad(table, data_dir + filepath,
-                            use_cols, type_casts={},  escapechar='\\')
+                              use_cols, type_casts={},  escapechar='\\')
         csv_table_2 = TryLoad(table, data_dir + filepath,
-                            use_cols, type_casts={},  escapechar='\\')
+                              use_cols, type_casts={},  escapechar='\\')
         return csv_table_1, csv_table_2
-    csv_table = TryLoad(table, data_dir + filepath, try_load_parsed=False,
-                        type_casts={},  escapechar='\\')
-    return filterTable(filter, csv_table, data_dir, use_cols)
+    return filterTable(filter, table, data_dir, use_cols)
 
 
 def filter2str(filter):
@@ -318,20 +316,24 @@ def filterTable(filter, table, data_dir, use_cols, frac=0.1):
         解答：通过iter来迭代时不断采样
         所以根据上述的情况，我们想到的是，每张删除的表的数据，其他部分都是删过正确的，所以如果我们删除了5张表，那这样的批次有5个直接concat（先这样想吧）
     '''
+    raw_table_path = data_dir + table + '.csv'
     # 特殊处理，如果att是FIRST_COLUMN，那么我们默认取第一个
     if filter['att'] == 'FIRST_COLUMN':
-        filter['att'] = table.data.columns[0]
-        # 如果已经存在了，那么直接读取
-    reamin_table, deleted_table = unlearningTableName(table.name, filter)
+        columns = pd.read_csv(raw_table_path, nrows=0).columns
+        filter['att'] = columns[0]
+    # 如果已经存在了，那么直接读取
+    reamin_table, deleted_table = unlearningTableName(table, filter)
     reamin_csv_path = os.path.join(data_dir, 'filter', reamin_table+'.csv')
     deleted_csv_path = os.path.join(data_dir, 'filter', deleted_table+'.csv')
     if os.path.exists(reamin_csv_path) and os.path.exists(deleted_csv_path):
-        remain = TryLoad(table.name, reamin_csv_path, use_cols,
-                        type_casts={}, escapechar='\\')
-        deleted = TryLoad(table.name, deleted_csv_path, use_cols,
-                        type_casts={}, escapechar='\\')
+        remain = TryLoad(table, reamin_csv_path, use_cols,
+                         type_casts={}, escapechar='\\')
+        deleted = TryLoad(table, deleted_csv_path, use_cols,
+                          type_casts={}, escapechar='\\')
         return remain, deleted
-    data = table.data
+    csv_table = TryLoad(table, raw_table_path, try_load_parsed=False,
+                        type_casts={},  escapechar='\\')
+    data = csv_table.data
     if filter['type'] == 'equality':
         deleted_data = data[data[filter['att']] == filter['val']]
     elif filter['type'] == 'range_full':
@@ -356,9 +358,9 @@ def filterTable(filter, table, data_dir, use_cols, frac=0.1):
         os.makedirs(os.path.join(data_dir, 'filter'))
     remain_data.to_csv(reamin_csv_path, index=False)
     deleted_data.to_csv(deleted_csv_path, index=False)
-    remain = TryLoad(table.name, reamin_csv_path, use_cols,
-                        type_casts={}, escapechar='\\')
-    deleted = TryLoad(table.name, deleted_csv_path, use_cols,
-                        type_casts={}, escapechar='\\')
+    remain = TryLoad(table, reamin_csv_path, use_cols,
+                     type_casts={}, escapechar='\\')
+    deleted = TryLoad(table, deleted_csv_path, use_cols,
+                      type_casts={}, escapechar='\\')
 
     return remain, deleted
