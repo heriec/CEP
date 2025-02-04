@@ -371,7 +371,9 @@ class NeuroCardUnlearning(NeuroCard):
         model = self.MakeModel(self.table,
                                self.train_data,
                                table_primary_index=table_primary_index)
-
+        if self.pre_model:
+            model.load_state_dict(torch.load(self.pre_model))
+        
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
         # convenience, the saved ckpts on disk have slightly bigger footprint
