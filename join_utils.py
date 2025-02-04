@@ -31,8 +31,9 @@ class JoinSpec:
         self.join_how = join_how
         self.join_name = join_name
         self.filters = filters
-        self.load_table_alias = []
-        self.load_deleted_table_alias = []
+        self.load_table_prefix = []
+        self.load_remain_table_prefix = []
+        self.load_deleted_table_prefix = []
         cache_folder = os.path.join(CACHE_DIR, self.join_name)
         # 生成一个json存在这个文件夹下
         if not os.path.exists(cache_folder):
@@ -45,15 +46,16 @@ class JoinSpec:
             if filter:
                 remain, deleted = unlearningTableName(
                     self.join_tables[i], filter)
-                load_table_path = os.path.join(self.data_dir, 'filter', remain)
-                self.load_table_alias.append(load_table_path)
+                load_remain_table_path = os.path.join(self.data_dir, 'filter', remain)
+                self.load_remain_table_prefix.append(load_remain_table_path)
                 load_deleted_table_path = os.path.join(self.data_dir, 'filter', deleted)
-                self.load_deleted_table_alias.append(load_deleted_table_path)
+                self.load_deleted_table_prefix.append(load_deleted_table_path)
             else:
-                load_table_path = os.path.join(
+                load_remain_table_path = os.path.join(
                     self.data_dir, self.join_tables[i])
-                self.load_table_alias.append(load_table_path)
-                self.load_deleted_table_alias.append(None)
+                self.load_remain_table_prefix.append(load_remain_table_path)
+                # 没有删除就一样
+                self.load_deleted_table_prefix.append(load_remain_table_path)
 
 
 def match_join_clause_or_fail(clause):

@@ -492,12 +492,13 @@ class NeuroCard(tune.Trainable):
 
                 # table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
                 #     self.join_tables)
-                # self.train_data.cardinality = table.cardinality
+                
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
                 table.cardinality = self.train_data.sampler.join_card if hasattr(
                     self.train_data, 'sampler') else self.train_data.join_iter_dataset.sampler.join_card
+                self.train_data.cardinality = table.cardinality
                 print('rows in full join', table.cardinality,
                       'cols in full join', len(table.columns), 'cols:', table)
             else:
@@ -586,7 +587,7 @@ class NeuroCard(tune.Trainable):
                 warmup_fraction=warmup_fraction)
         else:
             assert self.lr_scheduler is None, self.lr_scheduler
-
+        print('LR scheduler:', self.lr_scheduler)
         self.tbx_logger = tune_logger.TBXLogger(self.config, self.logdir)
 
         if self.checkpoint_to_load:
@@ -595,6 +596,7 @@ class NeuroCard(tune.Trainable):
         self.loaded_queries = None
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
+            
             queries_job_format = utils.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = utils.UnpackQueries(
                 self.table, queries_job_format)

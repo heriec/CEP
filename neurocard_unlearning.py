@@ -92,7 +92,7 @@ def RunNegativeGradEpoch(split,
 
     begin_time = t1 = time.time()
 
-    for step, xb, delb in enumerate(zip(loader, cycle(deleted_loader))):
+    for step, (xb, delb) in enumerate(zip(loader, cycle(deleted_loader))):
         data_time.update((time.time() - t1) * 1e3)
 
         if split == 'train':
@@ -346,13 +346,12 @@ class NeuroCardUnlearning(NeuroCard):
 
                 # table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
                 #     self.join_tables)
-                # self.train_data.cardinality = table.cardinality
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
                 table.cardinality = self.train_data.sampler.join_card if hasattr(
                     self.train_data, 'sampler') else self.train_data.join_iter_dataset.sampler.join_card
-
+                self.train_data.cardinality = table.cardinality
                 print('rows in full join', table.cardinality,
                       'cols in full join', len(table.columns), 'cols:', table)
             else:
@@ -450,6 +449,7 @@ class NeuroCardUnlearning(NeuroCard):
         self.loaded_queries = None
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
+            print('Loading queries from', self.queries_csv)
             queries_job_format = utils.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = utils.UnpackQueries(
                 self.table, queries_job_format)
@@ -458,6 +458,7 @@ class NeuroCardUnlearning(NeuroCard):
             print('CUDA not available, using # cpu cores for intra-op:',
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
+        print('NeuroCard setup done.')
 
     def MakeSamplerDatasetLoader(self, loaded_tables, deleted_tables):
         assert self.sampler in ['fair_sampler',
@@ -468,7 +469,6 @@ class NeuroCardUnlearning(NeuroCard):
         else:
             klass_remain = factorized_sampler.RemainFactorizedSamplerIterDataset
             klass_deleted = factorized_sampler.DeletedFactorizedSamplerIterDataset
-        print("join_spec", join_spec, loaded_tables)
         join_iter_remain_dataset = klass_remain(
             loaded_tables,
             copy.deepcopy(join_spec),
@@ -478,7 +478,6 @@ class NeuroCardUnlearning(NeuroCard):
             initialize_sampler=self.checkpoint_to_load is None,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
-        print("join_spec", join_spec, loaded_tables)
         join_iter_deleted_dataset = klass_deleted(
             deleted_tables,
             copy.deepcopy(join_spec),
@@ -512,6 +511,7 @@ class NeuroCardUnlearning(NeuroCard):
         return join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table
 
     def _train(self):
+        print('NeuroCard training...')
         if self.checkpoint_to_load or self.eval_join_sampling:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,

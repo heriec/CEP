@@ -107,7 +107,7 @@ def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
 def get_join_count_tables(join_spec):
     base_count_tables_dict = {
         table: get_base_count_table.remote(
-            join_spec.join_name, table, join_spec.load_table_alias[i], keys)
+            join_spec.join_name, table, join_spec.load_table_prefix[i], keys)
         for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     join_count_tables_dict = {}
@@ -252,7 +252,7 @@ def prepare(join_spec):
     dts = {
         # 这里重新读取了csv文件
         table: load_data_table.remote(
-            table, join_spec.load_table_alias[i], join_spec.join_name, keys)
+            table, join_spec.load_table_prefix[i], join_spec.join_name, keys)
         for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     jk_groups_weights = {
