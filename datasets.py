@@ -280,9 +280,12 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
     filter = filters.get(table, None)
     # 目前的如果这张表没有删除，那么我们直接返回这张表
     if filter is None:
-        csv_table = TryLoad(table, data_dir + filepath,
+        # 需要两个对象，一个是原始的，一个是删除的，否则后期会被修改
+        csv_table_1 = TryLoad(table, data_dir + filepath,
                             use_cols, type_casts={},  escapechar='\\')
-        return csv_table, csv_table
+        csv_table_2 = TryLoad(table, data_dir + filepath,
+                            use_cols, type_casts={},  escapechar='\\')
+        return csv_table_1, csv_table_2
     csv_table = TryLoad(table, data_dir + filepath, try_load_parsed=False,
                         type_casts={},  escapechar='\\')
     return filterTable(filter, csv_table, data_dir, use_cols)

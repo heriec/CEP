@@ -329,7 +329,7 @@ class NeuroCardUnlearning(NeuroCard):
             deleted_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                remain, deleted = table = datasets.LoadTableDynamic(
+                remain, deleted = datasets.LoadTableDynamic(
                     t, data_dir=self.data_dir, filters=self.filters, use_cols=self.use_cols)
                 loaded_tables.append(remain)
                 deleted_tables.append(deleted)
@@ -466,6 +466,7 @@ class NeuroCardUnlearning(NeuroCard):
         else:
             klass_remain = factorized_sampler.RemainFactorizedSamplerIterDataset
             klass_deleted = factorized_sampler.DeletedFactorizedSamplerIterDataset
+        print("join_spec", join_spec, loaded_tables)
         join_iter_remain_dataset = klass_remain(
             loaded_tables,
             copy.deepcopy(join_spec),
@@ -475,6 +476,7 @@ class NeuroCardUnlearning(NeuroCard):
             initialize_sampler=self.checkpoint_to_load is None,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
+        print("join_spec", join_spec, loaded_tables)
         join_iter_deleted_dataset = klass_deleted(
             deleted_tables,
             copy.deepcopy(join_spec),
