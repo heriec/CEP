@@ -53,6 +53,7 @@ class JoinSpec:
             else:
                 load_remain_table_path = os.path.join(
                     self.data_dir, self.join_tables[i])
+                self.load_table_prefix.append(load_remain_table_path)
                 self.load_remain_table_prefix.append(load_remain_table_path)
                 # 没有删除就一样
                 self.load_deleted_table_prefix.append(load_remain_table_path)
