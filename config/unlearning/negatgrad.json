@@ -1,0 +1,4 @@
+{
+    "mode": "negatgrad",
+    "alpha": 0.9999
+}
