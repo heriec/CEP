@@ -3,17 +3,8 @@ import ray
 import torch
 from ray import tune
 
-import experiments
 from ar import NeuroCard
-from utils import load_config
-from utils.config import single_addition_config
-
-
-def single_run_config(experiment_name):
-    assert experiment_name in ['job-light', 'job-light-ranges']
-    config = load_config('base')
-    config = load_config(experiment_name, config)
-    return config
+from utils import load_dataset_config, single_addition_config
 
 
 if __name__ == '__main__':
@@ -57,7 +48,7 @@ if __name__ == '__main__':
         experiments[experiment_name] = {
             **tune_config,
             'config': {
-                **single_run_config(experiment_name),
+                **load_dataset_config(experiment_name),
                 **single_addition_config(experiment_name, num_gpus, num_cpus)
             },
         }

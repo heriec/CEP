@@ -39,7 +39,7 @@ class JoinSpec:
         if not os.path.exists(cache_folder):
             os.makedirs(cache_folder)
         cache_file = os.path.join(cache_folder, '0-filter.json')
-        json.dump(filters, open(cache_file, 'w'))
+        json.dump(filters, open(cache_file, 'w'), indent=4)
 
         for i in range(len(self.join_tables)):
             filter = filters.get(self.join_tables[i], None)

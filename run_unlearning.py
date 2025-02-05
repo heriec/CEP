@@ -4,22 +4,22 @@ import argparse
 import ray
 from ray import tune
 import torch
-import experiments
 from unlearning.filter import get_filter_Spec
 from unlearning.neurocard_unlearning import NeuroCardUnlearning
+from utils import *
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
 
     parser.add_argument('--run',
                         nargs='+',
-                        default=experiments.TEST_CONFIGS.keys(),
+                        default='job-light',
                         type=str,
                         required=False,
                         help='List of experiments to run.')
     # Resources per trial.
     parser.add_argument('--cpus',
-                        default=1,
+                        default=6,
                         type=int,
                         required=False,
                         help='Number of CPU cores per trial.')
@@ -30,41 +30,43 @@ if __name__ == '__main__':
         required=False,
         help='Number of GPUs per trial. No effect if no GPUs are available.')
 
-    parser.add_argument('--filter',
-                        default='single',
+    parser.add_argument('--ul-method',
+                        default='negatgrad',
                         type=str,
                         required=False,
                         help='unlearning args')
-    
+
+    parser.add_argument('--filter',
+                        type=str,
+                        required=False,
+                        help='unlearning args')
+
     args = parser.parse_args()
     ray.init(ignore_reinit_error=True)
-
-    for k in args.run:
-        assert k in experiments.EXPERIMENT_CONFIGS, 'Available: {}'.format(
-            list(experiments.EXPERIMENT_CONFIGS.keys()))
 
     num_gpus = args.gpus if torch.cuda.is_available() else 0
     num_cpus = args.cpus
 
-    E = [
-        {
-            'run': NeuroCardUnlearning,
-            'checkpoint_at_end': True,
-            'resources_per_trial': {
-                'gpu': num_gpus,
-                'cpu': num_cpus,
-            },
-            'config': dict(
-                experiments.EXPERIMENT_CONFIGS[k], **{
-                    '__run': k,
-                    '__gpu': num_gpus,
-                    '__cpu': num_cpus,
-                }),
-        } for k in args.run
-    ]
+    tune_config = {
+        'run': NeuroCardUnlearning,
+        'checkpoint_at_end': True,
+        'resources_per_trial': {
+            'gpu': num_gpus,
+            'cpu': num_cpus,
+        },
+    }
     experiments = {}
-    for e in E:
-        per = get_filter_Spec(args.filter, e)
-        experiments.update(per)
+    for experiment_name in args.run:
+        dataset_config = load_dataset_config(experiment_name)
+        dataset_config = load_unlearning_config(args.ul_method, dataset_config)
+        dataset_config['filters'] = load_config(args.filter, {})
+
+        experiments[experiment_name] = {
+            **tune_config,
+            'config': {
+                **dataset_config,
+                **single_addition_config(experiment_name, num_gpus, num_cpus)
+            },
+        }
 
     tune.run_experiments(experiments, concurrent=True)

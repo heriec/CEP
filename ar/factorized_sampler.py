@@ -12,7 +12,6 @@ import numpy as np
 import pandas as pd
 
 from ar import common, datasets, join_utils
-import experiments
 import factorized_sampler_lib.data_utils as data_utils
 import factorized_sampler_lib.prepare_utils as prepare_utils
 import factorized_sampler_lib.rustlib as rustlib
@@ -301,43 +300,3 @@ class DeletedFactorizedSamplerIterDataset(FactorizedSamplerIterDataset):
                          add_full_join_indicators, add_full_join_fanouts, initialize_sampler, save_samples, load_samples)
 
 LoadedTable = collections.namedtuple("LoadedTable", ["name", "data"])
-
-
-def main():
-    config = experiments.JOB_FULL
-    join_spec = join_utils.get_join_spec(config)
-    prepare_utils.prepare(join_spec)
-    loaded_tables = []
-    for t in join_spec.join_tables:
-        print('Loading', t)
-        table = datasets.LoadImdb(t, use_cols=config["use_cols"])
-        table.data.info()
-        loaded_tables.append(table)
-
-    t_start = time.time()
-    join_iter_dataset = FactorizedSamplerIterDataset(
-        loaded_tables,
-        join_spec,
-        sample_batch_size=1000 * 100,
-        disambiguate_column_names=True)
-
-    table = common.ConcatTables(loaded_tables,
-                                join_spec.join_keys,
-                                sample_from_join_dataset=join_iter_dataset)
-
-    join_iter_dataset = common.FactorizedSampleFromJoinIterDataset(
-        join_iter_dataset,
-        base_table=table,
-        factorize_blacklist=[],
-        word_size_bits=10,
-        factorize_fanouts=True)
-    t_end = time.time()
-    log.info(f"> Initialization took {t_end - t_start} seconds.")
-
-    join_iter_dataset.join_iter_dataset._sample_batch()
-    print('-' * 60)
-    print("Done")
-
-
-if __name__ == "__main__":
-    main()

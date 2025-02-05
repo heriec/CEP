@@ -4,4 +4,4 @@ conda activate neurocard
 
 python run.py --run job-light
 
-python run_unlearning.py --run job-light
+python run_unlearning.py --run job-light --filter filter/imdb-cast_info-range_full-id-1~100000

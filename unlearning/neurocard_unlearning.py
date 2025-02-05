@@ -340,7 +340,7 @@ class NeuroCardUnlearning(NeuroCard):
         if not os.path.exists(unlearning_model_folder):
             os.makedirs(unlearning_model_folder)
         json.dump(self.join_spec.filters, open(os.path.join(
-            unlearning_model_folder, '0-filter.json'), 'w'))
+            unlearning_model_folder, '0-filter.json'), 'w'), indent=4)
 
         # NOTE: see comment at ReportModel() call site about model size.
         if self.fixed_ordering is None:

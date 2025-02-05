@@ -22,3 +22,14 @@ def single_addition_config(experiment_name, num_gpus, num_cpus):
         '__gpu': num_gpus,
         '__cpu': num_cpus
     }
+
+
+def load_dataset_config(experiment_name):
+    assert experiment_name in ['job-light', 'job-light-ranges']
+    config = load_config('base')
+    config = load_config(experiment_name, config)
+    return config
+
+def load_unlearning_config(method, config):
+    assert method in ['negatgrad']
+    return load_config(f'unlearning/{method}', config)

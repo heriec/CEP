@@ -19,12 +19,8 @@ import glog as log
 import networkx as nx
 import numpy as np
 import pandas as pd
-import ray
 
 from ar.common import time_this, JoinTableAndColumnNames, SamplerBasedIterDataset
-import ar.datasets
-import experiments
-import ar.join_utils
 
 PRIMARY_RELATION = "title"
 CACHE_DIR = "./cache_fair/"
@@ -389,48 +385,3 @@ class FairSamplerIterDataset(SamplerBasedIterDataset):
 
     def _run_sampler(self):
         return self.fair_sampler.run(rng=self.rng)
-
-
-# ----------------------------------------------------------------
-#      Testing/Benchmarking
-# ----------------------------------------------------------------
-
-
-def test_job_light():
-    print("==== Single equivalence class example (JOB-Light) ====")
-    config = experiments.JOB_LIGHT_BASE
-    join_spec = join_utils.get_join_spec(config)
-    test_sampler(join_spec)
-
-
-def test_job_m():
-    print("==== JOB-M example ====")
-    config = experiments.JOB_M
-    join_spec = join_utils.get_join_spec(config)
-    test_sampler(join_spec)
-
-
-def test_sampler(join_spec, batch_size=1024 * 16):
-    tables = [
-        datasets.LoadImdb(t, use_cols="multi") for t in join_spec.join_tables
-    ]
-    sampler = FairSampler(join_spec, tables, batch_size)
-    print("-" * 60)
-    print("initialization done")
-    print("-" * 60)
-
-    sample = time_this(sampler.run)()
-    print(sample)
-    print(sample.columns)
-
-
-def main():
-    ray.init(ignore_reinit_error=True)
-    log.setLevel("DEBUG")
-
-    test_job_light()
-    test_job_m()
-
-
-if __name__ == "__main__":
-    main()

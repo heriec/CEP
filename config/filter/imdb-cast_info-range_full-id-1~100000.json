@@ -1,0 +1,8 @@
+{
+    "cast_info": {
+        "type": "range_full",
+        "att": "id",
+        "min_val": 1,
+        "max_val": 100000
+    }
+}
