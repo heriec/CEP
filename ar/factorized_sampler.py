@@ -11,13 +11,11 @@ import glog as log
 import numpy as np
 import pandas as pd
 
-import common
-import datasets
+from ar import common, datasets, join_utils
 import experiments
 import factorized_sampler_lib.data_utils as data_utils
 import factorized_sampler_lib.prepare_utils as prepare_utils
 import factorized_sampler_lib.rustlib as rustlib
-import join_utils
 
 # Assuming the join columns contain only non-negative values.
 # TODO: Remove this assumption.

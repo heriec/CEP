@@ -12,16 +12,10 @@ from ray.tune import logger as tune_logger
 import torch
 import wandb
 
-import common
-import datasets
-import factorized_sampler
-import fair_sampler
-import join_utils
-from neurocard import DataParallelPassthrough, NeuroCard, run_epoch
-import train_utils
-import transformer
+from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, transformer, utils
+from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
+import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch
-import utils
 
 
 class NeuroCardUnlearning(NeuroCard):

@@ -3,9 +3,9 @@ import argparse
 import ray
 import torch
 from ray import tune
-from neurocard import NeuroCard
-import experiments
 
+import experiments
+from ar import NeuroCard
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

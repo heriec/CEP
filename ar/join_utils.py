@@ -9,8 +9,8 @@ import re
 import hashlib
 import networkx as nx
 
-from common import CACHE_DIR
-from datasets import unlearningTableName
+from ar.common import CACHE_DIR
+from ar.datasets import unlearningTableName
 
 # If join_graph is null, it will be deduced from join_keys.
 # JoinSpec = collections.namedtuple("JoinSpec", [

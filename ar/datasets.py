@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 import collections
-from common import CsvTable
+
+from ar.common import CsvTable
 
 
 class JoinOrderBenchmark(object):

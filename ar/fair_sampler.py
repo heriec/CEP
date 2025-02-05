@@ -21,10 +21,10 @@ import numpy as np
 import pandas as pd
 import ray
 
-from common import time_this, JoinTableAndColumnNames, SamplerBasedIterDataset
-import datasets
+from ar.common import time_this, JoinTableAndColumnNames, SamplerBasedIterDataset
+import ar.datasets
 import experiments
-import join_utils
+import ar.join_utils
 
 PRIMARY_RELATION = "title"
 CACHE_DIR = "./cache_fair/"

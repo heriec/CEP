@@ -15,16 +15,9 @@ from torch import nn
 from torch.utils import data
 import wandb
 
-import common
-import datasets
-import estimators as estimators_lib
-import factorized_sampler
-import fair_sampler
-import join_utils
-import made
-import train_utils
-import transformer
-import utils
+from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, made, transformer, utils
+from ar import estimators as estimators_lib
+import ar.train_utils as train_utils
 
 
 class DataParallelPassthrough(torch.nn.DataParallel):

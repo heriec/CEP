@@ -5,9 +5,9 @@ import torch
 from torch.utils.data import DataLoader, IterableDataset
 import wandb
 
-from neurocard import TotalGradNorm
-import train_utils
-import utils
+from ar import utils
+from ar.neurocard import TotalGradNorm
+import ar.train_utils as train_utils
 
 
 def RunNegativeGradEpoch(split,

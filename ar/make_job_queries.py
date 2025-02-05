@@ -34,11 +34,8 @@ import pandas as pd
 import psycopg2 as pg
 from pyspark.sql import SparkSession
 
-import common
-import datasets
-from factorized_sampler import FactorizedSamplerIterDataset
-import join_utils
-import utils
+from ar import common, datasets, join_utils, utils
+from ar.factorized_sampler import FactorizedSamplerIterDataset
 
 FLAGS = flags.FLAGS
 

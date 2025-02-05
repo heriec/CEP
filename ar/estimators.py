@@ -7,10 +7,7 @@ In parcticular,
   + FactorizedProgressiveSampling: subclass that additionally handles column
     factorization.
 """
-import collections
 import functools
-import json
-import random
 import re
 import shutil
 import time
@@ -21,15 +18,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-import common
-import datasets
-import distributions
-import factorized_sampler
-import join_utils
-import made
-import make_job_queries as query_lib
-import transformer
-import utils
+from ar import common, datasets, factorized_sampler, join_utils, made, make_job_queries, transformer, utils
+
 
 # Pass VERBOSE=1 to make query evaluation more verbose.
 # Set to 2 for even more outputs.
@@ -1215,7 +1205,7 @@ class JoinSampling(CardEst):
         table_names = ['title'] + table_names
 
         sampler = 'factorized_sampler'  # For JOB-M.
-        tables_key = query_lib.MakeTablesKey(table_names)
+        tables_key = make_job_queries.MakeTablesKey(table_names)
 
         tables_in_templates = [self.table_dict[n] for n in table_names]
 

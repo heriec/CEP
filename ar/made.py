@@ -6,9 +6,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import common
-import distributions
-import utils
+from ar import common, distributions, utils
+
 
 
 class MaskedLinear(nn.Linear):

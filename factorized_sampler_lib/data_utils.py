@@ -7,8 +7,8 @@ import glog as log
 import numpy as np
 import pandas as pd
 
-from common import CACHE_DIR
-import datasets
+from ar.common import CACHE_DIR
+from ar import datasets
 
 
 TOY_TABLES = {

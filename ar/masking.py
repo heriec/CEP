@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-import common
+from ar import common
 
 
 # TODO: refactor made.py to use this class.

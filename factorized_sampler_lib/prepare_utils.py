@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 import ray
 
-from common import CACHE_DIR
+from ar.common import CACHE_DIR
 from factorized_sampler_lib import data_utils
 from factorized_sampler_lib import rustlib
-import join_utils
+from ar import join_utils
 
 NULL = -1
 

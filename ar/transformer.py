@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import masking
+from ar import masking
 
 ## Notes on masking schemes
 #
