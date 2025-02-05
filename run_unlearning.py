@@ -6,7 +6,7 @@ from ray import tune
 import torch
 import experiments
 from unlearning.filter import get_filter_Spec
-from neurocard_unlearning import NeuroCardUnlearning
+from unlearning.neurocard_unlearning import NeuroCardUnlearning
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
