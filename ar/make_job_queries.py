@@ -34,7 +34,7 @@ import pandas as pd
 import psycopg2 as pg
 from pyspark.sql import SparkSession
 
-from ar import common, datasets, join_utils, utils
+from ar import common, datasets, join_utils, sql, utils
 from ar.factorized_sampler import FactorizedSamplerIterDataset
 
 FLAGS = flags.FLAGS
@@ -298,7 +298,7 @@ def main(argv):
     tables = datasets.LoadImdb(use_cols=None)
 
     # Load all templates in original JOB-light.
-    queries = utils.JobToQuery(FLAGS.job_light_csv, use_alias_keys=False)
+    queries = sql.JobToQuery(FLAGS.job_light_csv, use_alias_keys=False)
     tables_to_join_keys = {}
     for query in queries:
         key = MakeTablesKey(query[0])

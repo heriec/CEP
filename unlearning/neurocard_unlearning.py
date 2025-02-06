@@ -12,7 +12,7 @@ from ray.tune import logger as tune_logger
 import torch
 import wandb
 
-from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, transformer, utils
+from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, sql, transformer, utils
 from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch
@@ -191,8 +191,8 @@ class NeuroCardUnlearning(NeuroCard):
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
             print('Loading queries from', self.queries_csv)
-            queries_job_format = utils.JobToQuery(self.queries_csv)
-            self.loaded_queries, self.oracle_cards = utils.UnpackQueries(
+            queries_job_format = sql.JobToQuery(self.queries_csv)
+            self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
 
         if config['__gpu'] == 0:
