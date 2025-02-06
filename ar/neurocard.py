@@ -589,7 +589,6 @@ class NeuroCard(tune.Trainable):
         self.loaded_queries = None
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
-            
             queries_job_format = utils.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = utils.UnpackQueries(
                 self.table, queries_job_format)
