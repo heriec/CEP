@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ar import common, datasets, factorized_sampler, join_utils, made, make_job_queries, transformer, utils
+from ar import common, datasets, factorized_sampler, join_utils, made, transformer, utils
 
 
 # Pass VERBOSE=1 to make query evaluation more verbose.
@@ -1205,7 +1205,7 @@ class JoinSampling(CardEst):
         table_names = ['title'] + table_names
 
         sampler = 'factorized_sampler'  # For JOB-M.
-        tables_key = make_job_queries.MakeTablesKey(table_names)
+        # tables_key = make_job_queries.MakeTablesKey(table_names)
 
         tables_in_templates = [self.table_dict[n] for n in table_names]
 

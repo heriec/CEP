@@ -268,9 +268,10 @@ def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_c
     tables = {}
     for filepath in JoinOrderBenchmark.BASE_TABLE_PRED_COLS:
         tables[filepath[0:-4]] = TryLoad(filepath[0:-4], data_dir + filepath, use_cols=get_use_cols(
-            filepath), try_load_parsed=try_load_parsed, type_casts={}, escapechar='\\')
+            filepath, use_cols), try_load_parsed=try_load_parsed, type_casts={}, escapechar='\\')
 
     return tables
+
 
 def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
