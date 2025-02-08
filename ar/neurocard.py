@@ -585,6 +585,9 @@ class NeuroCard(tune.Trainable):
 
         if self.checkpoint_to_load:
             self.LoadCheckpoint()
+        if hasattr(self, 'pre_model') and self.pre_model:
+            self.model.load_state_dict(torch.load(self.pre_model))
+            print('Loaded pre_model:', self.pre_model)
 
         self.loaded_queries = None
         self.oracle_cards = None
@@ -831,6 +834,21 @@ class NeuroCard(tune.Trainable):
                 'results': results,
             }
 
+        x = np.mean(
+                run_epoch(
+                    'test',
+                    self.model,
+                    opt=None,
+                    train_data=self.train_data,
+                    val_data=self.train_data,
+                    batch_size=1024,
+                    upto=None if self.dataset != 'imdb' else 20,
+                    log_every=200,
+                    table_bits=self.table_bits,
+                    return_losses=True,
+                )) / np.log(2)
+        print('@@@', x)
+        
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             mean_epoch_train_loss = run_epoch(

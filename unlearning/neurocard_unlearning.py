@@ -113,9 +113,6 @@ class NeuroCardUnlearning(NeuroCard):
         model = self.MakeModel(self.table,
                                self.train_data,
                                table_primary_index=table_primary_index)
-        if hasattr(self, 'pre_model') and self.pre_model:
-            model.load_state_dict(torch.load(self.pre_model))
-            print('Loaded pre_model:', self.pre_model)
         
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
@@ -188,6 +185,9 @@ class NeuroCardUnlearning(NeuroCard):
 
         if self.checkpoint_to_load:
             self.LoadCheckpoint()
+        if hasattr(self, 'pre_model') and self.pre_model:
+            model.load_state_dict(torch.load(self.pre_model))
+            print('Loaded pre_model:', self.pre_model)
 
         self.loaded_queries = None
         self.oracle_cards = None
@@ -316,17 +316,19 @@ class NeuroCardUnlearning(NeuroCard):
 
         if self.compute_test_loss:
             returns['test_bits'] = np.mean(
-                run_epoch(
+                RunNegativeGradEpoch(
                     'test',
                     self.model,
                     opt=None,
-                    train_data=self.train_data,
+                    remain_data=self.train_data,
+                    deleted_data=self.deleted_data,
                     val_data=self.train_data,
                     batch_size=1024,
                     upto=None if self.dataset != 'imdb' else 20,
                     log_every=200,
                     table_bits=self.table_bits,
                     return_losses=True,
+                    alpha=self.alpha
                 )) / np.log(2)
             self.model.model_bits = returns['test_bits']
             print('Test bits:', returns['test_bits'])
