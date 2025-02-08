@@ -183,8 +183,7 @@ def RunNegativeGradEpoch(split,
             logps2 = logps2.logsumexp(dim=1) + torch.log(
                 torch.tensor(1.0 / nsamples, device=logps2.device))
 
-            loss = alpha*(-logps1).mean() - \
-                (1-alpha)*(-logps2).mean()
+            loss = alpha*(-logps1).mean() - (1-alpha)*(-logps2).mean()
 
         losses.append(loss.detach().item())
 

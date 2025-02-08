@@ -115,6 +115,7 @@ class NeuroCardUnlearning(NeuroCard):
                                table_primary_index=table_primary_index)
         if hasattr(self, 'pre_model') and self.pre_model:
             model.load_state_dict(torch.load(self.pre_model))
+            print('Loaded pre_model:', self.pre_model)
         
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
