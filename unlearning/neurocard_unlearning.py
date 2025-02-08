@@ -16,6 +16,7 @@ from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, s
 from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch
+from unlearning.workload import filteredWorkload
 
 
 class NeuroCardUnlearning(NeuroCard):
@@ -191,6 +192,9 @@ class NeuroCardUnlearning(NeuroCard):
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
             print('Loading queries from', self.queries_csv)
+            # 存在filters需要替换基数 self.join_spec
+            self.queries_csv = filteredWorkload(self.queries_csv, self.join_spec)
+            print('filter new queries from', self.queries_csv)
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
