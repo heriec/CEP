@@ -316,19 +316,17 @@ class NeuroCardUnlearning(NeuroCard):
 
         if self.compute_test_loss:
             returns['test_bits'] = np.mean(
-                RunNegativeGradEpoch(
+                run_epoch(
                     'test',
                     self.model,
                     opt=None,
-                    remain_data=self.train_data,
-                    deleted_data=self.deleted_data,
+                    train_data=self.train_data,
                     val_data=self.train_data,
                     batch_size=1024,
                     upto=None if self.dataset != 'imdb' else 20,
                     log_every=200,
                     table_bits=self.table_bits,
                     return_losses=True,
-                    alpha=self.alpha
                 )) / np.log(2)
             self.model.model_bits = returns['test_bits']
             print('Test bits:', returns['test_bits'])
