@@ -421,7 +421,7 @@ def MakeMade(
 
 class NeuroCard(tune.Trainable):
 
-    def _setup(self, config):
+    def setup(self, config):
         self.config = config
         print('NeuroCard config:')
         pprint.pprint(config)
@@ -822,7 +822,7 @@ class NeuroCard(tune.Trainable):
         wandb.save(path)
         return path
 
-    def _train(self):
+    def step(self):
         if self.checkpoint_to_load or self.eval_join_sampling:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
@@ -914,7 +914,7 @@ class NeuroCard(tune.Trainable):
                     message.append(str((key, returns[key], max_val)))
             assert not error, '\n'.join(message)
 
-    def _save(self, tmp_checkpoint_dir):
+    def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
             return {}
 

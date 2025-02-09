@@ -21,7 +21,7 @@ from unlearning.workload import filteredWorkload
 
 class NeuroCardUnlearning(NeuroCard):
 
-    def _setup(self, config):
+    def setup(self, config):
         self.config = config
         print('NeuroCard config:')
         pprint.pprint(config)
@@ -256,7 +256,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         return join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table
 
-    def _train(self):
+    def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load or self.eval_join_sampling:
             self.model.model_bits = 0
@@ -336,7 +336,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         return returns
 
-    def _save(self, tmp_checkpoint_dir):
+    def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
             return {}
         self.join_spec
