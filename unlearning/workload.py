@@ -76,7 +76,7 @@ def filteredWorkload(queries_csv, join_spec):
                     left_table[f'{table}-{col}'])
                 left_table = left_table[['id', 'count']]
         filtered_cardinalities.append(left_table['count'].sum())
-        print(filtered_cardinalities)
+        print(f'Query_{len(filtered_cardinalities) - 1}: {filtered_cardinalities[-1]}')
     # 修改queries的cardinality
     result_data = []
     with open(queries_csv) as f:

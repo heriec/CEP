@@ -1055,7 +1055,7 @@ class NeuroCard(tune.Trainable):
                 })
                 # series = pd.Series(est.query_dur_ms)
                 print(df.describe())
-                df.to_csv(str(est) + '.csv', index=False)
+                df.to_csv(f'{str(est)}_{self.join_spec.join_name}.csv', index=False)
 
         return results
 
@@ -1064,7 +1064,8 @@ class NeuroCard(tune.Trainable):
         pre_results = {}
         if os.path.exists(result_file):
             with open(result_file, "r") as f:
-                pre_results = json.load(f)
+                pre_results = json.load(f) if self.epoch > 1 else {}
+                
         pre_results[self.epoch] = returns
         with open(result_file, "w") as f:
             json.dump(pre_results, f, indent=4)
