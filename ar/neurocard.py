@@ -2,6 +2,7 @@
 
 import collections
 import glob
+import json
 import os
 import pprint
 import time
@@ -895,7 +896,7 @@ class NeuroCard(tune.Trainable):
 
         if done:
             self._maybe_check_asserts(results, returns)
-
+        self.save_result_json(returns)
         return returns
 
     def _maybe_check_asserts(self, results, returns):
@@ -1057,3 +1058,13 @@ class NeuroCard(tune.Trainable):
                 df.to_csv(str(est) + '.csv', index=False)
 
         return results
+
+    def save_result_json(self, returns):
+        result_file = f"result__{self.join_spec.join_name}_{self.epochs}.json"
+        pre_results = {}
+        if os.path.exists(result_file):
+            with open(result_file, "r") as f:
+                pre_results = json.load(f)
+        pre_results[self.epoch] = returns
+        with open(result_file, "w") as f:
+            json.dump(pre_results, f, indent=4)

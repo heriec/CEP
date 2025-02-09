@@ -333,7 +333,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         if done:
             self._maybe_check_asserts(results, returns)
-
+        self.save_result_json(returns)
         return returns
 
     def save_checkpoint(self, tmp_checkpoint_dir):
