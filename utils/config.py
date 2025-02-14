@@ -25,7 +25,7 @@ def single_addition_config(experiment_name, num_gpus, num_cpus):
 
 
 def load_dataset_config(experiment_name):
-    assert experiment_name in ['job-light', 'job-light-ranges']
+    assert experiment_name in ['job-light', 'job-light-ranges', "eval_job-light"]
     config = load_config('base')
     config = load_config(experiment_name, config)
     return config
