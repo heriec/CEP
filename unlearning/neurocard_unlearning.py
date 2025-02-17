@@ -15,7 +15,7 @@ import wandb
 from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, sql, transformer, utils
 from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
 import ar.train_utils as train_utils
-from unlearning.method import RunNegativeGradEpoch
+from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.workload import filteredWorkload
 
 
@@ -74,7 +74,15 @@ class NeuroCardUnlearning(NeuroCard):
                 loaded_tables.append(remain)
                 deleted_tables.append(deleted)
             if len(self.join_tables) > 1:
-                join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoader(
+                # 需要full data的情况
+                if self.ul_method in ['projected-gradient']:
+                    tmp_tables = [datasets.LoadImdb(
+                        t, use_cols=self.use_cols) for t in self.join_tables]
+                    _, join_iter_dataset, _, _ = self.MakeSamplerDatasetLoader(
+                        tmp_tables)
+                    self.full_data = join_iter_dataset
+
+                join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
                     loaded_tables, deleted_tables)
 
                 self.join_spec = join_spec
@@ -113,7 +121,7 @@ class NeuroCardUnlearning(NeuroCard):
         model = self.MakeModel(self.table,
                                self.train_data,
                                table_primary_index=table_primary_index)
-        
+
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
         # convenience, the saved ckpts on disk have slightly bigger footprint
@@ -194,7 +202,8 @@ class NeuroCardUnlearning(NeuroCard):
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
             print('Loading queries from', self.queries_csv)
             # 存在filters需要替换基数 self.join_spec
-            self.queries_csv = filteredWorkload(self.queries_csv, self.join_spec)
+            self.queries_csv = filteredWorkload(
+                self.queries_csv, self.join_spec)
             print('filter new queries from', self.queries_csv)
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
@@ -206,7 +215,7 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
 
-    def MakeSamplerDatasetLoader(self, loaded_tables, deleted_tables):
+    def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
         join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
@@ -312,6 +321,23 @@ class NeuroCardUnlearning(NeuroCard):
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing,
                     alpha=self.alpha)
+            elif self.ul_method == 'projected-gradient':
+                mean_epoch_train_loss = RunProjectedGradientEpoch(
+                    self.model,
+                    self.opt,
+                    full_data=self.full_data,
+                    deleted_data=self.deleted_data,
+                    batch_size=self.bs,
+                    upto=self.max_steps,
+                    log_every=100,
+                    table_bits=self.table_bits,
+                    warmups=self.warmups,
+                    loader=self.loader,
+                    constant_lr=self.constant_lr,
+                    summary_writer=self.tbx_logger._file_writer,
+                    lr_scheduler=self.lr_scheduler,
+                    custom_lr_lambda=self.custom_lr_lambda,
+                    label_smoothing=self.label_smoothing)
             self.epoch += 1
         self.model.model_bits = mean_epoch_train_loss / np.log(2)
 
@@ -363,6 +389,10 @@ class NeuroCardUnlearning(NeuroCard):
             'models', self.join_spec.join_name)
         if not os.path.exists(unlearning_model_folder):
             os.makedirs(unlearning_model_folder)
+        unlearning_model_folder = os.path.join(
+            unlearning_model_folder, self.ul_method)
+        if not os.path.exists(unlearning_model_folder):
+            os.makedirs(unlearning_model_folder)
         json.dump(self.join_spec.filters, open(os.path.join(
             unlearning_model_folder, '0-filter.json'), 'w'), indent=4)
 
@@ -396,3 +426,14 @@ class NeuroCardUnlearning(NeuroCard):
         wandb.save(PATH)
         print('Saved to:', PATH)
         return {'path': PATH}
+
+    def save_result_json(self, returns):
+        result_file = f"result__{self.ul_method}_{self.join_spec.join_name}_{self.epochs}.json"
+        pre_results = {}
+        if os.path.exists(result_file):
+            with open(result_file, "r") as f:
+                pre_results = json.load(f) if self.epoch > 1 else {}
+
+        pre_results[self.epoch] = returns
+        with open(result_file, "w") as f:
+            json.dump(pre_results, f, indent=4)
