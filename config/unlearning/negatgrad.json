@@ -1,5 +1,5 @@
 {
-    "mode": "negatgrad",
+    "ul_method": "negatgrad",
     "alpha": 0.9999,
     "epochs": 2,
     "constant_lr": 0.0002,

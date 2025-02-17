@@ -69,9 +69,7 @@ def run_epoch(split,
     losses = []
 
     if loader is None:
-        loader = data.DataLoader(dataset,
-                                 batch_size=batch_size,
-                                 shuffle=(split == 'train'))
+        loader = data.DataLoader(dataset, batch_size=batch_size)
 
     # How many orderings to run for the same batch?
     nsamples = 1
@@ -486,7 +484,7 @@ class NeuroCard(tune.Trainable):
 
                 # table.cardinality = datasets.JoinOrderBenchmark.GetFullOuterCardinalityOrFail(
                 #     self.join_tables)
-                
+
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
@@ -834,7 +832,7 @@ class NeuroCard(tune.Trainable):
                 'done': True,
                 'results': results,
             }
-        
+
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             mean_epoch_train_loss = run_epoch(
@@ -1055,7 +1053,10 @@ class NeuroCard(tune.Trainable):
                 })
                 # series = pd.Series(est.query_dur_ms)
                 print(df.describe())
-                df.to_csv(f'{str(est)}_{self.join_spec.join_name}.csv', index=False)
+                ul_method_part = f"{self.ul_method}_" if hasattr(
+                    self, 'ul_method') and self.ul_method else ""
+                df.to_csv(
+                    f'{str(est)}_{ul_method_part}_{self.join_spec.join_name}.csv', index=False)
 
         return results
 
@@ -1065,7 +1066,7 @@ class NeuroCard(tune.Trainable):
         if os.path.exists(result_file):
             with open(result_file, "r") as f:
                 pre_results = json.load(f) if self.epoch > 1 else {}
-                
+
         pre_results[self.epoch] = returns
         with open(result_file, "w") as f:
             json.dump(pre_results, f, indent=4)
