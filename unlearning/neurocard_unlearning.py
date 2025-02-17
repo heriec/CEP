@@ -271,7 +271,26 @@ class NeuroCardUnlearning(NeuroCard):
 
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
-            if self.mode == 'negatgrad':
+            if self.ul_method == 'fine-tune':
+                mean_epoch_train_loss = run_epoch(
+                    'train',
+                    self.model,
+                    self.opt,
+                    self.train_data,
+                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    batch_size=self.bs,
+                    epoch_num=self.epoch,
+                    epochs=self.epochs,
+                    log_every=100,
+                    table_bits=self.table_bits,
+                    warmups=self.warmups,
+                    loader=self.loader,
+                    constant_lr=self.constant_lr,
+                    summary_writer=self.tbx_logger._file_writer,
+                    lr_scheduler=self.lr_scheduler,
+                    custom_lr_lambda=self.custom_lr_lambda,
+                    label_smoothing=self.label_smoothing)
+            elif self.ul_method == 'negatgrad':
                 mean_epoch_train_loss = RunNegativeGradEpoch(
                     'train',
                     self.model,
