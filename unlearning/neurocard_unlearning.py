@@ -77,9 +77,8 @@ class NeuroCardUnlearning(NeuroCard):
                 full_tables.append(datasets.LoadImdb(
                     t, use_cols=self.use_cols))
             if len(self.join_tables) > 1:
-                _, join_iter_dataset, _, _ = self.MakeSamplerDatasetLoader(
+                _, self.full_data, _, self.base_table = self.MakeSamplerDatasetLoader(
                     full_tables)
-                self.full_data = join_iter_dataset
 
                 join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
                     loaded_tables, deleted_tables)
@@ -206,7 +205,7 @@ class NeuroCardUnlearning(NeuroCard):
             print('filter new queries from', self.queries_csv)
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
-                self.table, queries_job_format)
+                self.base_table, queries_job_format)
 
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
