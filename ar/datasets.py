@@ -306,7 +306,7 @@ def unlearningTableName(table_name, filter):
     return '{}_remain_{}'.format(table_name, filter2str(filter)), '{}_deleted_{}'.format(table_name, filter2str(filter))
 
 
-def filterTable(filter, table, data_dir, use_cols, frac=0.1):
+def filterTable(filter, table, data_dir, use_cols, frac=1):
     '''
         filters的参数设计为第一层表示表名，第二层表示过滤的方式
         这里的过滤方式有三种，分别是equality, range_full, range_selective
