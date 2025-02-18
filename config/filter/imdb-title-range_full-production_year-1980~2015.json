@@ -1,8 +1,0 @@
-{
-    "title": {
-        "type": "range_full",
-        "att": "production_year",
-        "min_val": 1980,
-        "max_val": 2015
-    }
-}

@@ -67,20 +67,19 @@ class NeuroCardUnlearning(NeuroCard):
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
             deleted_tables = []
+            full_tables = []
             for t in self.join_tables:
                 print('Loading', t)
                 remain, deleted = datasets.LoadTableDynamic(
                     t, data_dir=self.data_dir, filters=self.filters, use_cols=self.use_cols)
                 loaded_tables.append(remain)
                 deleted_tables.append(deleted)
+                full_tables.append(datasets.LoadImdb(
+                    t, use_cols=self.use_cols))
             if len(self.join_tables) > 1:
-                # 需要full data的情况
-                if self.ul_method in ['projected-gradient']:
-                    tmp_tables = [datasets.LoadImdb(
-                        t, use_cols=self.use_cols) for t in self.join_tables]
-                    _, join_iter_dataset, _, _ = self.MakeSamplerDatasetLoader(
-                        tmp_tables)
-                    self.full_data = join_iter_dataset
+                _, join_iter_dataset, _, _ = self.MakeSamplerDatasetLoader(
+                    full_tables)
+                self.full_data = join_iter_dataset
 
                 join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
                     loaded_tables, deleted_tables)
@@ -119,7 +118,7 @@ class NeuroCardUnlearning(NeuroCard):
         self.fixed_ordering = self.MakeOrdering(table)
 
         model = self.MakeModel(self.table,
-                               self.train_data,
+                               self.full_data,
                                table_primary_index=table_primary_index)
 
         # NOTE: ReportModel()'s returned value is the true model size in
@@ -230,7 +229,7 @@ class NeuroCardUnlearning(NeuroCard):
             sample_batch_size=self.sampler_batch_size,
             disambiguate_column_names=True,
             # Only initialize the sampler if training.
-            # initialize_sampler=self.checkpoint_to_load is None,
+            initialize_sampler=self.init_remain_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
         join_iter_deleted_dataset = klass_deleted(
@@ -239,7 +238,7 @@ class NeuroCardUnlearning(NeuroCard):
             sample_batch_size=self.sampler_batch_size,
             disambiguate_column_names=True,
             # Only initialize the sampler if training.
-            # initialize_sampler=self.checkpoint_to_load is None,
+            initialize_sampler=self.init_deleted_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
 

@@ -654,7 +654,7 @@ class NeuroCard(tune.Trainable):
             sample_batch_size=self.sampler_batch_size,
             disambiguate_column_names=True,
             # Only initialize the sampler if training.
-            initialize_sampler=self.checkpoint_to_load is None,
+            initialize_sampler=self.init_full_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
 

@@ -60,6 +60,5 @@
     "_load_samples": null,
     "num_orderings": 1,
     "num_dmol": 0,
-    "mode": "negatgrad",
-    "alpha": 0.9999
+    "init_full_data_sampler": true
 }
