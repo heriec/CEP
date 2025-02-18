@@ -1,4 +1,5 @@
 import argparse
+import os
 import ray
 import torch
 from ray import tune
@@ -48,6 +49,7 @@ if __name__ == '__main__':
         experiments[experiment_name] = {
             **tune_config,
             'config': {
+                'cwd': os.getcwd(),
                 **load_dataset_config(experiment_name),
                 **single_addition_config(experiment_name, num_gpus, num_cpus)
             },

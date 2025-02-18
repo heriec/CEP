@@ -1,6 +1,7 @@
 """Tune-integrated training script for parallel experiments."""
 
 import argparse
+import os
 import ray
 from ray import tune
 import torch
@@ -60,6 +61,7 @@ if __name__ == '__main__':
         dataset_config = load_dataset_config(experiment_name)
         dataset_config = load_unlearning_config(args.ul_method, dataset_config)
         dataset_config['filters'] = load_config(args.filter, {})
+        dataset_config['cwd'] = os.getcwd()
 
         experiments[experiment_name] = {
             **tune_config,
