@@ -8,6 +8,7 @@ python run.py --run job-light
 
 python run_unlearning.py --run job-light --filter filter/imdb-title-range_full-production_year-1999~2010
 
-python run_unlearning.py --run job-light --filter filter/imdb-title-range_full-production_year-1980~2015
-
 python run_unlearning.py --run eval_job-light --filter filter/imdb-title-range_full-production_year-1980~2015
+python run_unlearning.py --run job-light --filter filter/imdb-title-range_full-production_year-1980~2015 --ul-method fine-tune
+python run_unlearning.py --run job-light --filter filter/imdb-title-range_full-production_year-1980~2015 --ul-method negatgrad
+python run_unlearning.py --run job-light --filter filter/imdb-title-range_full-production_year-1980~2015 --ul-method projected-gradient
