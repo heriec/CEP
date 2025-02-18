@@ -272,6 +272,7 @@ class NeuroCardUnlearning(NeuroCard):
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
                                     done=True)
             self._maybe_check_asserts(results, returns=None)
+            self.save_result_json(results)
             return {
                 'epoch': 0,
                 'done': True,
