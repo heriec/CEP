@@ -273,7 +273,7 @@ def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_c
     return tables
 
 
-def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple', frac=0.1):
+def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
 
     filepath = table + '.csv'
@@ -288,16 +288,16 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
         csv_table_2 = TryLoad(table, data_dir + filepath,
                               use_cols, type_casts={},  escapechar='\\')
         return csv_table_1, csv_table_2
-    return filterTable(filter, table, data_dir, use_cols, frac=frac)
+    return filterTable(filter, table, data_dir, use_cols)
 
 
 def filter2str(filter):
     if filter['type'] == 'equality':
-        return '{}_{}_{}'.format(filter['att'], filter['type'], filter['val'])
+        return '{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['val'], filter['frac'])
     elif filter['type'] == 'range_full':
-        return '{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'])
+        return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], filter['frac'])
     elif filter['type'] == 'range_selective':
-        return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], 'selective')
+        return '{}_{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], filter['frac'], 'selective')
     else:
         raise ValueError('Filter unkown!')
 
@@ -306,7 +306,7 @@ def unlearningTableName(table_name, filter):
     return '{}_remain_{}'.format(table_name, filter2str(filter)), '{}_deleted_{}'.format(table_name, filter2str(filter))
 
 
-def filterTable(filter, table, data_dir, use_cols, frac=1):
+def filterTable(filter, table, data_dir, use_cols):
     '''
         filters的参数设计为第一层表示表名，第二层表示过滤的方式
         这里的过滤方式有三种，分别是equality, range_full, range_selective
@@ -353,7 +353,7 @@ def filterTable(filter, table, data_dir, use_cols, frac=1):
 
     else:
         raise ValueError('Filter unkown!')
-    deleted_data = deleted_data.sample(frac=frac)
+    deleted_data = deleted_data.sample(frac=filter['frac'])
     remain_data = data[~data.index.isin(deleted_data.index)]
     # 存入filter文件夹
     if not os.path.exists(os.path.join(data_dir, 'filter')):
