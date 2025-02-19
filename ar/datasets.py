@@ -273,7 +273,7 @@ def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_c
     return tables
 
 
-def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
+def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple', frac=0.1):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
 
     filepath = table + '.csv'
@@ -288,7 +288,7 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
         csv_table_2 = TryLoad(table, data_dir + filepath,
                               use_cols, type_casts={},  escapechar='\\')
         return csv_table_1, csv_table_2
-    return filterTable(filter, table, data_dir, use_cols)
+    return filterTable(filter, table, data_dir, use_cols, frac=frac)
 
 
 def filter2str(filter):

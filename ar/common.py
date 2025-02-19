@@ -172,6 +172,19 @@ class Column(object):
         self.all_distinct_values = vs
         self.distribution_size = len(vs)
         return self
+    
+    def InjectDistribution(self, distinct_values):
+        is_nan = pd.isnull(distinct_values)
+        contains_nan = np.any(is_nan)
+        dv_no_nan = distinct_values[~is_nan]
+        vs = np.sort(np.unique(dv_no_nan))
+        if contains_nan and np.issubdtype(distinct_values.dtype, np.datetime64):
+            vs = np.insert(vs, 0, np.datetime64('NaT'))
+        elif contains_nan:
+            vs = np.insert(vs, 0, np.nan)
+        self.all_distinct_values = vs
+        self.distribution_size = len(vs)
+        return self
 
     def Fill(self, data_instance, infer_dist=False):
         assert self.data is None
@@ -360,7 +373,11 @@ class CsvTable(Table):
             columns.append(col)
         print('done, took {:.1f}s'.format(time.time() - s))
         return columns
-
+    
+    def injectColumn(self, full_data):
+        for col in self.columns:
+            col.InjectDistribution(full_data.data[col.name].value_counts(dropna=False).index.values)
+        return self
 
 class FactorizedTable(Dataset):
     """Wraps a TableDataset to factorize large-card columns."""
