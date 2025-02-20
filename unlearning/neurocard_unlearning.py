@@ -76,9 +76,9 @@ class NeuroCardUnlearning(NeuroCard):
                 deleted_tables.append(deleted)
                 full_tables.append(datasets.LoadImdb(
                     t, use_cols=self.use_cols))
-                # # 由于删除数据会改变分布，所以需要注入之前的分布
-                # remain.injectColumn(full_tables[-1])
-                # deleted.injectColumn(full_tables[-1])
+                # 由于删除数据会改变分布，所以需要注入之前的分布
+                remain.injectColumn(full_tables[-1])
+                deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
                 _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(
                     full_tables)
