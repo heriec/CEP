@@ -433,11 +433,12 @@ class NeuroCardUnlearning(NeuroCard):
 
     def save_result_json(self, returns):
         result_file = f"result__{self.ul_method}_{self.join_spec.join_name}_{self.epochs}.json"
+        result_path = os.path.join(common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}
-        if os.path.exists(result_file):
-            with open(result_file, "r") as f:
+        if os.path.exists(result_path):
+            with open(result_path, "r") as f:
                 pre_results = json.load(f) if self.epoch > 1 else {}
 
         pre_results[self.epoch] = returns
-        with open(result_file, "w") as f:
+        with open(result_path, "w") as f:
             json.dump(pre_results, f, indent=4)

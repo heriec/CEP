@@ -1053,20 +1053,23 @@ class NeuroCard(tune.Trainable):
                 })
                 # series = pd.Series(est.query_dur_ms)
                 print(df.describe())
-                ul_method_part = f"{self.ul_method}_" if hasattr(
+                ul_method_part = f"_{self.ul_method}" if hasattr(
                     self, 'ul_method') and self.ul_method else ""
-                df.to_csv(
-                    f'{str(est)}_{ul_method_part}_{self.join_spec.join_name}.csv', index=False)
+                csv_file = f'{str(est)}{ul_method_part}.csv'
+                csv_path = os.path.join(
+                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                df.to_csv(csv_path, index=False)
 
         return results
 
     def save_result_json(self, returns):
         result_file = f"result__{self.join_spec.join_name}_{self.epochs}.json"
+        result_path = os.path.join(common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}
-        if os.path.exists(result_file):
-            with open(result_file, "r") as f:
+        if os.path.exists(result_path):
+            with open(result_path, "r") as f:
                 pre_results = json.load(f) if self.epoch > 1 else {}
 
         pre_results[self.epoch] = returns
-        with open(result_file, "w") as f:
+        with open(result_path, "w") as f:
             json.dump(pre_results, f, indent=4)
