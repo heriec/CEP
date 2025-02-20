@@ -19,5 +19,3 @@ datasets/*
 wandb
 
 cache
-result__*.json
-fact_psample_*.csv
