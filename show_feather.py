@@ -4,23 +4,23 @@ from ar.datasets import TryLoad
 
 
 def printCache():
-    df = pd.read_feather("./cache/job-light-a2be9f04/cast_info-ALL.df")
+    df = pd.read_feather("./cache/job-light-a2be9f04/title-ALL.df")
     print(df)
     df = pd.read_feather(
-        "./cache/job-light-unlearning-a2be9f04-7abb8a84/remain/cast_info-ALL.df")
+        "./cache/job-light-unlearning-a2be9f04-242c2616/remain/title-ALL.df")
     print(df)
     df = pd.read_feather(
-        "./cache/job-light-unlearning-a2be9f04-7abb8a84/deleted/cast_info-ALL.df")
+        "./cache/job-light-unlearning-a2be9f04-242c2616/deleted/title-ALL.df")
     print(df)
-    df = pd.read_feather("./cache/job-light-a2be9f04/cast_info.bct")
-    print(df)
-    df = pd.read_feather(
-        "./cache/job-light-unlearning-a2be9f04-7abb8a84/cast_info.jct")
-    print(df)
-    df = pd.read_feather("./cache/job-light-a2be9f04/cast_info.jct")
+    df = pd.read_feather("./cache/job-light-a2be9f04/title.bct")
     print(df)
     df = pd.read_feather(
-        "./cache/job-light-unlearning-a2be9f04-7abb8a84/cast_info.jct")
+        "./cache/job-light-unlearning-a2be9f04-242c2616/remain/title.jct")
+    print(df)
+    df = pd.read_feather("./cache/job-light-a2be9f04/title.jct")
+    print(df)
+    df = pd.read_feather(
+        "./cache/job-light-unlearning-a2be9f04-242c2616/remain/title.jct")
     print(df)
 
 
