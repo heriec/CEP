@@ -16,6 +16,7 @@ from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, s
 from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
+from unlearning.prune import check_sparsity, synflow_prune
 from unlearning.workload import filteredWorkload
 
 
@@ -342,6 +343,30 @@ class NeuroCardUnlearning(NeuroCard):
                     lr_scheduler=self.lr_scheduler,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
+            elif self.ul_method == 'prune-synflow':
+                if self.epoch == 0:
+                    synflow_prune(self.model, self.train_data, self.rate)
+                    check_sparsity(self.model)
+                mean_epoch_train_loss = run_epoch(
+                    'train',
+                    self.model,
+                    self.opt,
+                    self.train_data,
+                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    batch_size=self.bs,
+                    epoch_num=self.epoch,
+                    epochs=self.epochs,
+                    log_every=100,
+                    table_bits=self.table_bits,
+                    warmups=self.warmups,
+                    loader=self.loader,
+                    constant_lr=self.constant_lr,
+                    summary_writer=self.tbx_logger._file_writer,
+                    lr_scheduler=self.lr_scheduler,
+                    custom_lr_lambda=self.custom_lr_lambda,
+                    label_smoothing=self.label_smoothing)
+            else:
+                assert False, self.ul_method
             self.epoch += 1
         self.model.model_bits = mean_epoch_train_loss / np.log(2)
 
@@ -433,7 +458,8 @@ class NeuroCardUnlearning(NeuroCard):
 
     def save_result_json(self, returns):
         result_file = f"result__{self.ul_method}_{self.join_spec.join_name}_{self.epochs}.json"
-        result_path = os.path.join(common.CACHE_DIR, self.join_spec.join_name, result_file)
+        result_path = os.path.join(
+            common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}
         if os.path.exists(result_path):
             with open(result_path, "r") as f:
