@@ -64,12 +64,13 @@ if __name__ == '__main__':
         config['cwd'] = os.getcwd()
         config['filters'] = load_config(args.filter, {})
         for method in args.ul_method:
-            config = load_unlearning_config(method, copy.deepcopy(config))
+            cur_config = copy.deepcopy(config)
+            cur_config = load_unlearning_config(method, cur_config)
             name = f'{experiment_name}-{method}'
             experiments[name] = {
                 **tune_config,
                 'config': {
-                    **config,
+                    **cur_config,
                     **single_addition_config(name, num_gpus, num_cpus)
                 },
             }
