@@ -59,19 +59,21 @@ def filteredWorkload(queries_csv, join_spec):
                     raise ValueError("Unknown operator")
         # 再过滤join
         # 先生成一列没有行的id列和count列
-        left_table = pd.DataFrame(columns=['id', 'count'])
+        # left_table = pd.DataFrame(columns=['id', 'count'])
+        first_table = True
         for table, cols in join_dict.items():
             for col in cols:
                 right_table = copy.deepcopy(cur_table[table])
                 right_table = right_table.groupby(col).size().reset_index(
                     name='right_count').rename(columns={col: f'{table}-{col}'})
-                if left_table.empty:
+                if first_table:
                     left_table = right_table.rename(columns={f'{table}-{col}': 'id', 'right_count': 'count'})
+                    first_table = False
                     continue
                 left_table = pd.merge(
                     left_table, right_table, how='inner', left_on='id', right_on=f'{table}-{col}')
                 left_table['count'] = left_table['count'].fillna(
-                    1) * left_table['right_count'].fillna(1)
+                    0) * left_table['right_count'].fillna(0)
                 left_table['id'] = left_table['id'].combine_first(
                     left_table[f'{table}-{col}'])
                 left_table = left_table[['id', 'count']]
