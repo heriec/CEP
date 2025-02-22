@@ -1,6 +1,7 @@
 """Tune-integrated training script for parallel experiments."""
 
 import argparse
+import copy
 import os
 import ray
 from ray import tune
@@ -33,6 +34,7 @@ if __name__ == '__main__':
 
     parser.add_argument('--ul-method',
                         default='negatgrad',
+                        nargs='+',
                         type=str,
                         required=False,
                         help='unlearning args')
@@ -58,17 +60,18 @@ if __name__ == '__main__':
     }
     experiments = {}
     for experiment_name in args.run:
-        dataset_config = load_dataset_config(experiment_name)
-        dataset_config = load_unlearning_config(args.ul_method, dataset_config)
-        dataset_config['filters'] = load_config(args.filter, {})
-        dataset_config['cwd'] = os.getcwd()
-
-        experiments[experiment_name] = {
-            **tune_config,
-            'config': {
-                **dataset_config,
-                **single_addition_config(experiment_name, num_gpus, num_cpus)
-            },
-        }
+        config = load_dataset_config(experiment_name)
+        config['cwd'] = os.getcwd()
+        config['filters'] = load_config(args.filter, {})
+        for method in args.ul_method:
+            config = load_unlearning_config(method, copy.deepcopy(config))
+            name = f'{experiment_name}-{method}'
+            experiments[name] = {
+                **tune_config,
+                'config': {
+                    **config,
+                    **single_addition_config(name, num_gpus, num_cpus)
+                },
+            }
 
     tune.run_experiments(experiments, concurrent=True)
