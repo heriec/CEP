@@ -283,7 +283,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
-            if self.ul_method in ['fine-tune', 'retain']:
+            if self.ul_method in ['fine-tune', 'retrain']:
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
