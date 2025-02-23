@@ -51,7 +51,6 @@
         1000,
         10000
     ],
-    "eval_join_sampling": null,
     "use_transformer": false,
     "transformer_args": {},
     "save_checkpoint_at_end": true,

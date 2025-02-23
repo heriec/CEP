@@ -822,7 +822,7 @@ class NeuroCard(tune.Trainable):
         return path
 
     def step(self):
-        if self.checkpoint_to_load or self.eval_join_sampling:
+        if self.checkpoint_to_load:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
                                     done=True)
@@ -1017,11 +1017,6 @@ class NeuroCard(tune.Trainable):
                     model,
                     self.train_data if self.factorize else self.table,
                     do_fanout_scaling=(self.dataset == 'imdb'))
-                if self.eval_join_sampling:  # None or an int.
-                    estimators = [
-                        estimators_lib.JoinSampling(self.train_data, self.table,
-                                                    self.eval_join_sampling)
-                    ]
 
             assert self.loaded_queries is not None
             num_queries = min(len(self.loaded_queries), num_queries)

@@ -279,7 +279,7 @@ class NeuroCardUnlearning(NeuroCard):
 
     def step(self):
         print('NeuroCard training...')
-        if self.checkpoint_to_load or self.eval_join_sampling:
+        if self.checkpoint_to_load:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
                                     done=True)
