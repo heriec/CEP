@@ -12,9 +12,7 @@ import numpy as np
 import pandas as pd
 
 from ar import common, datasets, join_utils
-import factorized_sampler_lib.data_utils as data_utils
-import factorized_sampler_lib.prepare_utils as prepare_utils
-import factorized_sampler_lib.rustlib as rustlib
+from ar.factorized_sampler_lib import data_utils, rustlib, prepare_utils
 
 # Assuming the join columns contain only non-negative values.
 # TODO: Remove this assumption.

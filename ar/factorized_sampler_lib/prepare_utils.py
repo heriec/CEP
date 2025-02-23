@@ -10,8 +10,7 @@ import pandas as pd
 import ray
 
 from ar.common import CACHE_DIR
-from factorized_sampler_lib import data_utils
-from factorized_sampler_lib import rustlib
+from ar.factorized_sampler_lib import data_utils, rustlib
 from ar import join_utils
 
 NULL = -1
