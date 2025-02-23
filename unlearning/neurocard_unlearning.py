@@ -109,7 +109,8 @@ class NeuroCardUnlearning(NeuroCard):
                     if os.path.exists(join_card_file):
                         table.cardinality = int(open(join_card_file).read())
                     else:
-                        raise Exception(f'{join_card_file} join_card not found')
+                        raise Exception(
+                            f'{join_card_file} join_card not found')
                 self.cardinality = table.cardinality
                 print('rows in full join', table.cardinality, type(table.cardinality),
                       'cols in full join', len(table.columns), 'cols:', table)
@@ -201,12 +202,11 @@ class NeuroCardUnlearning(NeuroCard):
             assert self.lr_scheduler is None, self.lr_scheduler
 
         self.tbx_logger = tune_logger.TBXLogger(self.config, self.logdir)
-
-        if self.checkpoint_to_load:
-            self.LoadCheckpoint()
         if hasattr(self, 'pre_model') and self.pre_model:
             model.load_state_dict(torch.load(self.pre_model))
             print('Loaded pre_model:', self.pre_model)
+        if self.checkpoint_to_load:
+            self.LoadCheckpoint()
 
         self.loaded_queries = None
         self.oracle_cards = None
