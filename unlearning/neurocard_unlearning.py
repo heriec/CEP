@@ -85,7 +85,7 @@ class NeuroCardUnlearning(NeuroCard):
                     full_tables)
 
                 join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
-                    loaded_tables, deleted_tables)
+                    loaded_tables, deleted_tables, self.full_data)
 
                 self.join_spec = join_spec
                 self.train_data = join_iter_remain_dataset
@@ -217,7 +217,7 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
 
-    def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables):
+    def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables, full_data):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
         join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
@@ -244,6 +244,15 @@ class NeuroCardUnlearning(NeuroCard):
             initialize_sampler=self.init_deleted_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples)
+
+        # @ fanout列inject
+        join_iter_dataset = full_data.join_iter_dataset if hasattr(
+            full_data, 'join_iter_dataset') else full_data
+        for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
+            if ft_columns_type == common.TYPE_FANOUT:
+                vs = ft_columns.all_distinct_values
+                join_iter_remain_dataset.combined_columns[i].InjectDistribution(vs)
+                join_iter_deleted_dataset.combined_columns[i].InjectDistribution(vs)
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
