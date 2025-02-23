@@ -17,6 +17,7 @@ TYPE_FANOUT = 2
 
 CACHE_DIR = "./cache"
 
+
 def time_this(f):
 
     def timed_wrapper(*args, **kw):
@@ -25,7 +26,7 @@ def time_this(f):
         end_time = time.time()
 
         # Time taken = end_time - start_time
-        print('| func:%r took: %2.4f seconds |' % \
+        print('| func:%r took: %2.4f seconds |' %
               (f.__name__, end_time - start_time))
         return result
 
@@ -150,7 +151,7 @@ class Column(object):
         else:
             return (next(
                 i for i, v in enumerate(self.all_distinct_values) if v > val),
-                    False)
+                False)
 
     def SetDistribution(self, distinct_values):
         """This is all the values this column will ever see."""
@@ -172,7 +173,7 @@ class Column(object):
         self.all_distinct_values = vs
         self.distribution_size = len(vs)
         return self
-    
+
     def InjectDistribution(self, distinct_values):
         is_nan = pd.isnull(distinct_values)
         contains_nan = np.any(is_nan)
@@ -318,7 +319,8 @@ class CsvTable(Table):
             self.data = self.data.dropna()
 
         cols = self.data.columns
-        self.columns = self._build_columns(self.data, cols, type_casts, pg_cols)
+        self.columns = self._build_columns(
+            self.data, cols, type_casts, pg_cols)
 
         super(CsvTable, self).__init__(name, self.columns, pg_name)
 
@@ -369,15 +371,58 @@ class CsvTable(Table):
             #
             # To test for former, use np.isnan(...).any()
             # To test for latter, use np.isnat(...).any()
-            col.SetDistribution(data[c].value_counts(dropna=False).index.values)
+            col.SetDistribution(data[c].value_counts(
+                dropna=False).index.values)
             columns.append(col)
         print('done, took {:.1f}s'.format(time.time() - s))
         return columns
-    
+
     def injectColumn(self, full_data):
         for col in self.columns:
-            col.InjectDistribution(full_data.data[col.name].value_counts(dropna=False).index.values)
+            col.InjectDistribution(
+                full_data.data[col.name].value_counts(dropna=False).index.values)
         return self
+
+
+class TableDataset(Dataset):
+    """Wraps a Table and yields each row as a Dataset element."""
+
+    def __init__(self, table, input_encoding=None):
+        """Wraps a Table.
+
+        Args:
+          table: the Table.
+        """
+        super(TableDataset, self).__init__()
+        self.table = copy.deepcopy(table)
+
+        print('Discretizing table...', end=' ')
+        s = time.time()
+        # [cardianlity, num cols].
+        self.tuples_np = np.stack(
+            [self.Discretize(c) for c in self.table.Columns()], axis=1)
+        self.tuples = torch.as_tensor(
+            self.tuples_np.astype(np.float32, copy=False))
+        print('done, took {:.1f}s'.format(time.time() - s))
+
+    def Discretize(self, col):
+        """Discretize values into its Column's bins.
+
+        Args:
+          col: the Column.
+        Returns:
+          col_data: discretized version; an np.ndarray of type np.int32.
+        """
+        return Discretize(col)
+
+    def size(self):
+        return len(self.tuples)
+
+    def __len__(self):
+        return len(self.tuples)
+
+    def __getitem__(self, idx):
+        return self.tuples[idx]
 
 class FactorizedTable(Dataset):
     """Wraps a TableDataset to factorize large-card columns."""
@@ -458,268 +503,6 @@ class FactorizedTable(Dataset):
 
     def __getitem__(self, idx):
         return self.factorized_tuples[idx]
-
-
-class TableDataset(Dataset):
-    """Wraps a Table and yields each row as a Dataset element."""
-
-    def __init__(self, table, input_encoding=None):
-        """Wraps a Table.
-
-        Args:
-          table: the Table.
-        """
-        super(TableDataset, self).__init__()
-        self.table = copy.deepcopy(table)
-
-        print('Discretizing table...', end=' ')
-        s = time.time()
-        # [cardianlity, num cols].
-        self.tuples_np = np.stack(
-            [self.Discretize(c) for c in self.table.Columns()], axis=1)
-        self.tuples = torch.as_tensor(
-            self.tuples_np.astype(np.float32, copy=False))
-        print('done, took {:.1f}s'.format(time.time() - s))
-
-    def Discretize(self, col):
-        """Discretize values into its Column's bins.
-
-        Args:
-          col: the Column.
-        Returns:
-          col_data: discretized version; an np.ndarray of type np.int32.
-        """
-        return Discretize(col)
-
-    def size(self):
-        return len(self.tuples)
-
-    def __len__(self):
-        return len(self.tuples)
-
-    def __getitem__(self, idx):
-        return self.tuples[idx]
-
-
-def Discretize(col, data=None, fail_out_of_domain=True):
-    """Transforms data values into integers using a Column's vocab.
-
-    Args:
-        col: the Column.
-        data: list-like data to be discretized.  If None, defaults to col.data.
-        fail_out_of_domain: If True, then fail if we try to discretize
-          out-of-domain data.  If False, then throw out out-of-domain data.
-          Setting it to false is only safefor discretizing IN/equality
-          literals and unsafe for other comparisons.
-
-    Returns:
-        col_data: discretized version; an np.ndarray of type np.int32.
-    """
-    # pd.Categorical() does not allow categories be passed in an array
-    # containing np.nan.  It makes it a special case to return code -1
-    # for NaN values.
-
-    if data is None:
-        data = col.data
-
-    # pd.isnull returns true for both np.nan and np.datetime64('NaT').
-    isnan = pd.isnull(col.all_distinct_values)
-    if isnan.any():
-        # We always add nan or nat to the beginning.
-        assert isnan.sum() == 1, isnan
-        assert isnan[0], isnan
-        dvs = col.all_distinct_values[1:]
-        bin_ids = pd.Categorical(data, categories=dvs).codes
-        assert len(bin_ids) == len(data), (len(bin_ids), len(data))
-        if fail_out_of_domain:
-            # Check that non-NaN values are all in the dictionary 'dvs'.
-            assert (bin_ids[~pd.isnull(data)] >= 0).all(), (col, data, bin_ids)
-        else:
-            # Throw out out-of-domain vals, but keep nulls.
-            bin_ids = bin_ids[(bin_ids >= 0) | (pd.isnull(data))]
-        # Since nan/nat bin_id is supposed to be 0 but pandas returns -1, just
-        # add 1 to everybody.
-        bin_ids = bin_ids + 1
-    else:
-        # This column has no nan or nat values.
-        dvs = col.all_distinct_values
-        bin_ids = pd.Categorical(data, categories=dvs).codes
-        assert len(bin_ids) == len(data), (len(bin_ids), len(data))
-        if fail_out_of_domain:
-            # Check that non-NaN values are all in the dictionary 'dvs'.
-            assert (bin_ids[~pd.isnull(data)] >= 0).all(), (col, data, bin_ids)
-        else:
-            # -1 means out-of-domain, so throw these out.
-            bin_ids = bin_ids[bin_ids >= 0]
-
-    return bin_ids.astype(np.int32, copy=False)
-
-
-class FactorizedSampleFromJoinIterDataset(IterableDataset):
-    """Wraps a SampleFromJoinIterDataset to factorize large-card columns."""
-
-    def __init__(self,
-                 join_iter,
-                 base_table,
-                 factorize_blacklist=[],
-                 word_size_bits=5,
-                 factorize_fanouts=False):
-        """Column factorization with join sampling.
-
-        Args:
-          join_iter: An instance of SampleFromJoinIterDataset class.
-          base_table: The concatenated table representing the join.
-          factorize_blacklist: Don't factorize these columns.
-          word_size_bits: Maximum word bit size for factorized columns. Columns
-            are factorized if len(col_dom) > 2**word_size_bits and not in
-            blacklist. How much they are factorized by is specified in
-            word_size_bits.
-          factorize_fanouts: whether to factorize fanout columns.  If set to
-            True, estimators must be modified to learn to draw a concrete
-            fanout value from several subcolumns (or make sure that fanout is
-            never used during inference).
-        """
-        assert isinstance(join_iter, SamplerBasedIterDataset), join_iter
-        self.join_iter_dataset = join_iter
-        self.word_size_bits = word_size_bits
-        self.word_size = 2**self.word_size_bits
-        self.factorize_fanouts = factorize_fanouts
-        self.fact_col_mapping = defaultdict(
-            list)  # Mapping from table col to fact cols.
-        self.base_table = base_table
-        self.base_table_cols = self.join_iter_dataset.columns_in_join()
-        self.cardinality = self.base_table.cardinality
-        self.factorize_blacklist = factorize_blacklist
-        self.columns = self._factorize_columns()
-        self.name_to_index = {c.Name(): i for i, c in enumerate(self.columns)}
-
-    def __getitem__(self, column_name):
-        return self.columns[self.name_to_index[column_name]]
-
-    def _factorize_columns(self):
-        """Factorizes columns into subcolumns based on word size."""
-
-        def _should_not_factorize(column):
-            dom = column.distribution_size
-            if dom <= self.word_size or column.name in self.factorize_blacklist:
-                return True
-
-            # By default, estimators.ProgressiveSampling._scale_probs()
-            # assumes virtual columns are not factorized.  Flag
-            # 'factorize_fanouts' is unsafe in general (unless inference is
-            # modified to sample from factorized fanouts).
-            if column.name.startswith('__in'):
-                return True
-            if column.name.startswith('__fanout'):
-                return not self.factorize_fanouts
-
-            return False
-
-        cols = []
-        self.combined_columns_types = []  # Column types for factorized columns.
-        self.table_indexes = []  # Fact col index -> Table index.
-        self.table_num_columns = [0] * len(
-            self.join_iter_dataset.table_num_columns)
-        for i, col in enumerate(self.base_table_cols):
-            dom = col.DistributionSize()
-            if _should_not_factorize(col):
-                # Don't factorize this column.
-                new_col = Column(col.name,
-                                 distribution_size=col.distribution_size)
-                new_col.SetDistribution(col.all_distinct_values)
-                cols.append(new_col)
-                self.combined_columns_types.append(
-                    self.join_iter_dataset.combined_columns_types[i])
-                self.table_indexes.append(
-                    self.join_iter_dataset.table_indexes[i])
-                if not col.name.startswith('__'):
-                    # table_num_columns should count content columns only.
-                    self.table_num_columns[
-                        self.join_iter_dataset.table_indexes[i]] += 1
-                print('col', i, col.name, 'not factorized')
-            else:
-                domain_bits = num_bits = len(bin(dom)) - 2
-                word_mask = self.word_size - 1
-                j = 0
-                col_dv = np.arange(dom)
-                while num_bits > 0:
-                    bit_width = min(num_bits, self.word_size_bits)
-                    num_bits -= self.word_size_bits
-                    if num_bits < 0:
-                        fact_col_dv = col_dv & (word_mask >> -num_bits)
-                        dist_size = len(np.unique(fact_col_dv))
-                        assert dist_size <= 2**(self.word_size_bits + num_bits)
-                        f_col = Column(col.name + '_fact_' + str(j),
-                                       distribution_size=dist_size,
-                                       factor_id=j,
-                                       bit_width=bit_width,
-                                       bit_offset=0,
-                                       domain_bits=domain_bits,
-                                       num_bits=num_bits)
-                    else:
-                        fact_col_dv = (col_dv >> num_bits) & word_mask
-                        dist_size = len(np.unique(fact_col_dv))
-                        assert dist_size <= self.word_size
-                        f_col = Column(col.name + '_fact_' + str(j),
-                                       distribution_size=dist_size,
-                                       factor_id=j,
-                                       bit_width=bit_width,
-                                       bit_offset=num_bits,
-                                       domain_bits=domain_bits,
-                                       num_bits=num_bits)
-                    f_col.SetDistribution(fact_col_dv)
-                    cols.append(f_col)
-                    self.fact_col_mapping[col].append(f_col)
-                    self.combined_columns_types.append(
-                        self.join_iter_dataset.combined_columns_types[i])
-                    self.table_indexes.append(
-                        self.join_iter_dataset.table_indexes[i])
-
-                    if not col.name.startswith('__'):
-                        # table_num_columns should count content columns only.
-                        self.table_num_columns[
-                            self.join_iter_dataset.table_indexes[i]] += 1
-                    print('fact col', i, col.name, num_bits, fact_col_dv)
-                    j += 1
-                print('orig', i, col.all_distinct_values)
-        print('Factored table', cols)
-        return cols
-
-    def _factorize_data(self, data):
-        word_mask = self.word_size - 1
-        factorized_data = []
-        for i, col in enumerate(self.base_table_cols):
-            if col not in self.fact_col_mapping:
-                # This column not factorized.
-                factorized_data.append(data[:, i])
-            else:
-                # This column is factorized.
-                for fact_col in self.fact_col_mapping[col]:
-                    num_bits = fact_col.num_bits
-                    if num_bits < 0:
-                        fact_data = data[:, i] & (word_mask >> -num_bits)
-                    else:
-                        fact_data = (data[:, i] >> num_bits) & word_mask
-                    factorized_data.append(fact_data)
-        return np.stack(factorized_data, axis=1)
-
-    def columns_in_join(self):
-        return self.columns
-
-    def ColumnIndex(self, name):
-        assert name in self.name_to_index, (name,
-                                            list(self.name_to_index.keys()))
-        return self.name_to_index[name]
-
-    def __iter__(self):
-        return self
-
-    def __next__(self):
-        batch, i = self.join_iter_dataset.get_next()
-        if i == 0:
-            # This is a new batch. Need to factorize it.
-            self.buffer = self._factorize_data(batch)
-        return self.buffer[i]
 
 
 class SamplerBasedIterDataset(IterableDataset):
@@ -836,7 +619,7 @@ class SamplerBasedIterDataset(IterableDataset):
                 columns.append(
                     Column('__in_{}'.format(t.name)).Fill(np.array(
                         [np.nan, 1.0]),
-                                                          infer_dist=True))
+                        infer_dist=True))
                 types.append(TYPE_INDICATOR)
                 table_indexes.append(i)
         if self.add_full_join_fanouts:
@@ -939,7 +722,6 @@ class SamplerBasedIterDataset(IterableDataset):
         batch, i = self.get_next()
         return batch[i]
 
-
 class SampleFromJoinIterDataset(SamplerBasedIterDataset):
     """An IterableDataset that samples from a join on the fly."""
 
@@ -949,6 +731,172 @@ class SampleFromJoinIterDataset(SamplerBasedIterDataset):
     def _run_sampler(self):
         raise NotImplementedError
 
+class FactorizedSampleFromJoinIterDataset(IterableDataset):
+    """Wraps a SampleFromJoinIterDataset to factorize large-card columns."""
+
+    def __init__(self,
+                 join_iter,
+                 base_table,
+                 factorize_blacklist=[],
+                 word_size_bits=5,
+                 factorize_fanouts=False):
+        """Column factorization with join sampling.
+
+        Args:
+          join_iter: An instance of SampleFromJoinIterDataset class.
+          base_table: The concatenated table representing the join.
+          factorize_blacklist: Don't factorize these columns.
+          word_size_bits: Maximum word bit size for factorized columns. Columns
+            are factorized if len(col_dom) > 2**word_size_bits and not in
+            blacklist. How much they are factorized by is specified in
+            word_size_bits.
+          factorize_fanouts: whether to factorize fanout columns.  If set to
+            True, estimators must be modified to learn to draw a concrete
+            fanout value from several subcolumns (or make sure that fanout is
+            never used during inference).
+        """
+        assert isinstance(join_iter, SamplerBasedIterDataset), join_iter
+        self.join_iter_dataset = join_iter
+        self.word_size_bits = word_size_bits
+        self.word_size = 2**self.word_size_bits
+        self.factorize_fanouts = factorize_fanouts
+        self.fact_col_mapping = defaultdict(
+            list)  # Mapping from table col to fact cols.
+        self.base_table = base_table
+        self.base_table_cols = self.join_iter_dataset.columns_in_join()
+        self.cardinality = self.base_table.cardinality
+        self.factorize_blacklist = factorize_blacklist
+        self.columns = self._factorize_columns()
+        self.name_to_index = {c.Name(): i for i, c in enumerate(self.columns)}
+
+    def __getitem__(self, column_name):
+        return self.columns[self.name_to_index[column_name]]
+
+    def _factorize_columns(self):
+        """Factorizes columns into subcolumns based on word size."""
+
+        def _should_not_factorize(column):
+            dom = column.distribution_size
+            if dom <= self.word_size or column.name in self.factorize_blacklist:
+                return True
+
+            # By default, estimators.ProgressiveSampling._scale_probs()
+            # assumes virtual columns are not factorized.  Flag
+            # 'factorize_fanouts' is unsafe in general (unless inference is
+            # modified to sample from factorized fanouts).
+            if column.name.startswith('__in'):
+                return True
+            if column.name.startswith('__fanout'):
+                return not self.factorize_fanouts
+
+            return False
+
+        cols = []
+        # Column types for factorized columns.
+        self.combined_columns_types = []
+        self.table_indexes = []  # Fact col index -> Table index.
+        self.table_num_columns = [0] * len(
+            self.join_iter_dataset.table_num_columns)
+        for i, col in enumerate(self.base_table_cols):
+            dom = col.DistributionSize()
+            if _should_not_factorize(col):
+                # Don't factorize this column.
+                new_col = Column(col.name,
+                                 distribution_size=col.distribution_size)
+                new_col.SetDistribution(col.all_distinct_values)
+                cols.append(new_col)
+                self.combined_columns_types.append(
+                    self.join_iter_dataset.combined_columns_types[i])
+                self.table_indexes.append(
+                    self.join_iter_dataset.table_indexes[i])
+                if not col.name.startswith('__'):
+                    # table_num_columns should count content columns only.
+                    self.table_num_columns[
+                        self.join_iter_dataset.table_indexes[i]] += 1
+                print('col', i, col.name, 'not factorized')
+            else:
+                domain_bits = num_bits = len(bin(dom)) - 2
+                word_mask = self.word_size - 1
+                j = 0
+                col_dv = np.arange(dom)
+                while num_bits > 0:
+                    bit_width = min(num_bits, self.word_size_bits)
+                    num_bits -= self.word_size_bits
+                    if num_bits < 0:
+                        fact_col_dv = col_dv & (word_mask >> -num_bits)
+                        dist_size = len(np.unique(fact_col_dv))
+                        assert dist_size <= 2**(self.word_size_bits + num_bits)
+                        f_col = Column(col.name + '_fact_' + str(j),
+                                       distribution_size=dist_size,
+                                       factor_id=j,
+                                       bit_width=bit_width,
+                                       bit_offset=0,
+                                       domain_bits=domain_bits,
+                                       num_bits=num_bits)
+                    else:
+                        fact_col_dv = (col_dv >> num_bits) & word_mask
+                        dist_size = len(np.unique(fact_col_dv))
+                        assert dist_size <= self.word_size
+                        f_col = Column(col.name + '_fact_' + str(j),
+                                       distribution_size=dist_size,
+                                       factor_id=j,
+                                       bit_width=bit_width,
+                                       bit_offset=num_bits,
+                                       domain_bits=domain_bits,
+                                       num_bits=num_bits)
+                    f_col.SetDistribution(fact_col_dv)
+                    cols.append(f_col)
+                    self.fact_col_mapping[col].append(f_col)
+                    self.combined_columns_types.append(
+                        self.join_iter_dataset.combined_columns_types[i])
+                    self.table_indexes.append(
+                        self.join_iter_dataset.table_indexes[i])
+
+                    if not col.name.startswith('__'):
+                        # table_num_columns should count content columns only.
+                        self.table_num_columns[
+                            self.join_iter_dataset.table_indexes[i]] += 1
+                    print('fact col', i, col.name, num_bits, fact_col_dv)
+                    j += 1
+                print('orig', i, col.all_distinct_values)
+        print('Factored table', cols)
+        return cols
+
+    def _factorize_data(self, data):
+        word_mask = self.word_size - 1
+        factorized_data = []
+        for i, col in enumerate(self.base_table_cols):
+            if col not in self.fact_col_mapping:
+                # This column not factorized.
+                factorized_data.append(data[:, i])
+            else:
+                # This column is factorized.
+                for fact_col in self.fact_col_mapping[col]:
+                    num_bits = fact_col.num_bits
+                    if num_bits < 0:
+                        fact_data = data[:, i] & (word_mask >> -num_bits)
+                    else:
+                        fact_data = (data[:, i] >> num_bits) & word_mask
+                    factorized_data.append(fact_data)
+        return np.stack(factorized_data, axis=1)
+
+    def columns_in_join(self):
+        return self.columns
+
+    def ColumnIndex(self, name):
+        assert name in self.name_to_index, (name,
+                                            list(self.name_to_index.keys()))
+        return self.name_to_index[name]
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        batch, i = self.join_iter_dataset.get_next()
+        if i == 0:
+            # This is a new batch. Need to factorize it.
+            self.buffer = self._factorize_data(batch)
+        return self.buffer[i]
 
 def ConcatTables(tables,
                  join_keys,
@@ -961,6 +909,59 @@ def ConcatTables(tables,
     table.table_names = names
     return table
 
+
+def Discretize(col, data=None, fail_out_of_domain=True):
+    """Transforms data values into integers using a Column's vocab.
+
+    Args:
+        col: the Column.
+        data: list-like data to be discretized.  If None, defaults to col.data.
+        fail_out_of_domain: If True, then fail if we try to discretize
+          out-of-domain data.  If False, then throw out out-of-domain data.
+          Setting it to false is only safefor discretizing IN/equality
+          literals and unsafe for other comparisons.
+
+    Returns:
+        col_data: discretized version; an np.ndarray of type np.int32.
+    """
+    # pd.Categorical() does not allow categories be passed in an array
+    # containing np.nan.  It makes it a special case to return code -1
+    # for NaN values.
+
+    if data is None:
+        data = col.data
+
+    # pd.isnull returns true for both np.nan and np.datetime64('NaT').
+    isnan = pd.isnull(col.all_distinct_values)
+    if isnan.any():
+        # We always add nan or nat to the beginning.
+        assert isnan.sum() == 1, isnan
+        assert isnan[0], isnan
+        dvs = col.all_distinct_values[1:]
+        bin_ids = pd.Categorical(data, categories=dvs).codes
+        assert len(bin_ids) == len(data), (len(bin_ids), len(data))
+        if fail_out_of_domain:
+            # Check that non-NaN values are all in the dictionary 'dvs'.
+            assert (bin_ids[~pd.isnull(data)] >= 0).all(), (col, data, bin_ids)
+        else:
+            # Throw out out-of-domain vals, but keep nulls.
+            bin_ids = bin_ids[(bin_ids >= 0) | (pd.isnull(data))]
+        # Since nan/nat bin_id is supposed to be 0 but pandas returns -1, just
+        # add 1 to everybody.
+        bin_ids = bin_ids + 1
+    else:
+        # This column has no nan or nat values.
+        dvs = col.all_distinct_values
+        bin_ids = pd.Categorical(data, categories=dvs).codes
+        assert len(bin_ids) == len(data), (len(bin_ids), len(data))
+        if fail_out_of_domain:
+            # Check that non-NaN values are all in the dictionary 'dvs'.
+            assert (bin_ids[~pd.isnull(data)] >= 0).all(), (col, data, bin_ids)
+        else:
+            # -1 means out-of-domain, so throw these out.
+            bin_ids = bin_ids[bin_ids >= 0]
+
+    return bin_ids.astype(np.int32, copy=False)
 
 def JoinTableAndColumnNames(table_name, column_name, sep=':'):
     return '{}{}{}'.format(table_name, sep, column_name)
