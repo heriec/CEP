@@ -1,3 +1,6 @@
+import torch
+
+
 """Utility functions."""
 
 
@@ -20,3 +23,24 @@ def HumanFormat(num):
         magnitude += 1
         num /= 1000.0
     return '%.2f%s' % (num, ['', 'K', 'M', 'G', 'T', 'P'][magnitude])
+
+
+class DataParallelPassthrough(torch.nn.DataParallel):
+    """Wraps a model with nn.DataParallel and provides attribute accesses."""
+
+    def __getattr__(self, name):
+        try:
+            return super().__getattr__(name)
+        except AttributeError:
+            return getattr(self.module, name)
+
+
+def TotalGradNorm(parameters, norm_type=2):
+    total_norm = 0
+    for p in parameters:
+        if p.grad is None:
+            continue
+        param_norm = p.grad.data.norm(norm_type)
+        total_norm += param_norm.item()**norm_type
+    total_norm = total_norm**(1. / norm_type)
+    return total_norm

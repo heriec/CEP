@@ -14,7 +14,7 @@ import wandb
 
 from ar import common, datasets, join_utils, sql, transformer, utils
 from ar.sampler import factorized_sampler, fair_sampler
-from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
+from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, synflow_prune
@@ -140,7 +140,7 @@ class NeuroCardUnlearning(NeuroCard):
         self.model = model
 
         if self.use_data_parallel:
-            self.model = DataParallelPassthrough(self.model)
+            self.model = utils.DataParallelPassthrough(self.model)
 
         wandb.watch(model, log='all')
 

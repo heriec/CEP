@@ -22,27 +22,6 @@ from ar.sampler import factorized_sampler, fair_sampler
 import ar.train_utils as train_utils
 
 
-class DataParallelPassthrough(torch.nn.DataParallel):
-    """Wraps a model with nn.DataParallel and provides attribute accesses."""
-
-    def __getattr__(self, name):
-        try:
-            return super().__getattr__(name)
-        except AttributeError:
-            return getattr(self.module, name)
-
-
-def TotalGradNorm(parameters, norm_type=2):
-    total_norm = 0
-    for p in parameters:
-        if p.grad is None:
-            continue
-        param_norm = p.grad.data.norm(norm_type)
-        total_norm += param_norm.item()**norm_type
-    total_norm = total_norm**(1. / norm_type)
-    return total_norm
-
-
 def run_epoch(split,
               model,
               opt,
@@ -193,7 +172,7 @@ def run_epoch(split,
         if split == 'train':
             opt.zero_grad()
             loss.backward()
-            l2_grad_norm = TotalGradNorm(model.parameters())
+            l2_grad_norm = utils.TotalGradNorm(model.parameters())
 
             opt.step()
             if lr_scheduler is not None:
@@ -527,7 +506,7 @@ class NeuroCard(tune.Trainable):
         self.model = model
 
         if self.use_data_parallel:
-            self.model = DataParallelPassthrough(self.model)
+            self.model = utils.DataParallelPassthrough(self.model)
 
         wandb.watch(model, log='all')
 
@@ -1004,7 +983,7 @@ class NeuroCard(tune.Trainable):
 
     def evaluate(self, num_queries, done, estimators=None):
         model = self.model
-        if isinstance(model, DataParallelPassthrough):
+        if isinstance(model, utils.DataParallelPassthrough):
             model = model.module
         model.eval()
         if torch.cuda.is_available():
