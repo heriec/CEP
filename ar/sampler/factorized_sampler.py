@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """Unbiased join sampler using the Exact Weight algorithm."""
 
-import argparse
 import collections
-import os
-import pickle
-import time
 
 import glog as log
 import numpy as np
 import pandas as pd
 
-from ar import common, datasets, join_utils
+from ar.common import Column
+from torch.utils.data import IterableDataset
 from ar.factorized_sampler_lib import data_utils, rustlib, prepare_utils
+from ar.sampler.base import SamplerBasedIterDataset
 
 # Assuming the join columns contain only non-negative values.
 # TODO: Remove this assumption.
@@ -267,7 +265,7 @@ class FactorizedSampler(object):
         return full_sample
 
 
-class FactorizedSamplerIterDataset(common.SamplerBasedIterDataset):
+class FactorizedSamplerIterDataset(SamplerBasedIterDataset):
     """An IterableDataset that scales to multiple equivalence classes."""
 
     def _init_sampler(self):
@@ -280,21 +278,170 @@ class FactorizedSamplerIterDataset(common.SamplerBasedIterDataset):
     def _run_sampler(self):
         return self.sampler.run()
 
-# 对unlearning适配remain和deleted的数据集
-class RemainFactorizedSamplerIterDataset(FactorizedSamplerIterDataset):
 
-    def __init__(self, loaded_tables, join_spec, sample_batch_size=512, build_indexes=True, disambiguate_column_names=False, add_full_join_indicators=True, add_full_join_fanouts=True, initialize_sampler=True, save_samples=None, load_samples=None):
-        join_spec.join_name = join_spec.join_name + '/remain'
-        join_spec.load_table_prefix = join_spec.load_remain_table_prefix
-        super().__init__(loaded_tables, join_spec, sample_batch_size, build_indexes, disambiguate_column_names,
-                         add_full_join_indicators, add_full_join_fanouts, initialize_sampler, save_samples, load_samples)
+class FactorizedSampleFromJoinIterDataset(IterableDataset):
+    """Wraps a SampleFromJoinIterDataset to factorize large-card columns."""
 
-class DeletedFactorizedSamplerIterDataset(FactorizedSamplerIterDataset):
+    def __init__(self,
+                 join_iter,
+                 base_table,
+                 factorize_blacklist=[],
+                 word_size_bits=5,
+                 factorize_fanouts=False):
+        """Column factorization with join sampling.
 
-    def __init__(self, loaded_tables, join_spec, sample_batch_size=512, build_indexes=True, disambiguate_column_names=False, add_full_join_indicators=True, add_full_join_fanouts=True, initialize_sampler=True, save_samples=None, load_samples=None):
-        join_spec.join_name = join_spec.join_name + '/deleted'
-        join_spec.load_table_prefix = join_spec.load_deleted_table_prefix
-        super().__init__(loaded_tables, join_spec, sample_batch_size, build_indexes, disambiguate_column_names,
-                         add_full_join_indicators, add_full_join_fanouts, initialize_sampler, save_samples, load_samples)
+        Args:
+          join_iter: An instance of SampleFromJoinIterDataset class.
+          base_table: The concatenated table representing the join.
+          factorize_blacklist: Don't factorize these columns.
+          word_size_bits: Maximum word bit size for factorized columns. Columns
+            are factorized if len(col_dom) > 2**word_size_bits and not in
+            blacklist. How much they are factorized by is specified in
+            word_size_bits.
+          factorize_fanouts: whether to factorize fanout columns.  If set to
+            True, estimators must be modified to learn to draw a concrete
+            fanout value from several subcolumns (or make sure that fanout is
+            never used during inference).
+        """
+        assert isinstance(join_iter, SamplerBasedIterDataset), join_iter
+        self.join_iter_dataset = join_iter
+        self.word_size_bits = word_size_bits
+        self.word_size = 2**self.word_size_bits
+        self.factorize_fanouts = factorize_fanouts
+        self.fact_col_mapping = collections.defaultdict(
+            list)  # Mapping from table col to fact cols.
+        self.base_table = base_table
+        self.base_table_cols = self.join_iter_dataset.columns_in_join()
+        self.cardinality = self.base_table.cardinality
+        self.factorize_blacklist = factorize_blacklist
+        self.columns = self._factorize_columns()
+        self.name_to_index = {c.Name(): i for i, c in enumerate(self.columns)}
 
-LoadedTable = collections.namedtuple("LoadedTable", ["name", "data"])
+    def __getitem__(self, column_name):
+        return self.columns[self.name_to_index[column_name]]
+
+    def _factorize_columns(self):
+        """Factorizes columns into subcolumns based on word size."""
+
+        def _should_not_factorize(column):
+            dom = column.distribution_size
+            if dom <= self.word_size or column.name in self.factorize_blacklist:
+                return True
+
+            # By default, estimators.ProgressiveSampling._scale_probs()
+            # assumes virtual columns are not factorized.  Flag
+            # 'factorize_fanouts' is unsafe in general (unless inference is
+            # modified to sample from factorized fanouts).
+            if column.name.startswith('__in'):
+                return True
+            if column.name.startswith('__fanout'):
+                return not self.factorize_fanouts
+
+            return False
+
+        cols = []
+        # Column types for factorized columns.
+        self.combined_columns_types = []
+        self.table_indexes = []  # Fact col index -> Table index.
+        self.table_num_columns = [0] * len(
+            self.join_iter_dataset.table_num_columns)
+        for i, col in enumerate(self.base_table_cols):
+            dom = col.DistributionSize()
+            if _should_not_factorize(col):
+                # Don't factorize this column.
+                new_col = Column(col.name,
+                                 distribution_size=col.distribution_size)
+                new_col.SetDistribution(col.all_distinct_values)
+                cols.append(new_col)
+                self.combined_columns_types.append(
+                    self.join_iter_dataset.combined_columns_types[i])
+                self.table_indexes.append(
+                    self.join_iter_dataset.table_indexes[i])
+                if not col.name.startswith('__'):
+                    # table_num_columns should count content columns only.
+                    self.table_num_columns[
+                        self.join_iter_dataset.table_indexes[i]] += 1
+                print('col', i, col.name, 'not factorized')
+            else:
+                domain_bits = num_bits = len(bin(dom)) - 2
+                word_mask = self.word_size - 1
+                j = 0
+                col_dv = np.arange(dom)
+                while num_bits > 0:
+                    bit_width = min(num_bits, self.word_size_bits)
+                    num_bits -= self.word_size_bits
+                    if num_bits < 0:
+                        fact_col_dv = col_dv & (word_mask >> -num_bits)
+                        dist_size = len(np.unique(fact_col_dv))
+                        assert dist_size <= 2**(self.word_size_bits + num_bits)
+                        f_col = Column(col.name + '_fact_' + str(j),
+                                       distribution_size=dist_size,
+                                       factor_id=j,
+                                       bit_width=bit_width,
+                                       bit_offset=0,
+                                       domain_bits=domain_bits,
+                                       num_bits=num_bits)
+                    else:
+                        fact_col_dv = (col_dv >> num_bits) & word_mask
+                        dist_size = len(np.unique(fact_col_dv))
+                        assert dist_size <= self.word_size
+                        f_col = Column(col.name + '_fact_' + str(j),
+                                       distribution_size=dist_size,
+                                       factor_id=j,
+                                       bit_width=bit_width,
+                                       bit_offset=num_bits,
+                                       domain_bits=domain_bits,
+                                       num_bits=num_bits)
+                    f_col.SetDistribution(fact_col_dv)
+                    cols.append(f_col)
+                    self.fact_col_mapping[col].append(f_col)
+                    self.combined_columns_types.append(
+                        self.join_iter_dataset.combined_columns_types[i])
+                    self.table_indexes.append(
+                        self.join_iter_dataset.table_indexes[i])
+
+                    if not col.name.startswith('__'):
+                        # table_num_columns should count content columns only.
+                        self.table_num_columns[
+                            self.join_iter_dataset.table_indexes[i]] += 1
+                    print('fact col', i, col.name, num_bits, fact_col_dv)
+                    j += 1
+                print('orig', i, col.all_distinct_values)
+        print('Factored table', cols)
+        return cols
+
+    def _factorize_data(self, data):
+        word_mask = self.word_size - 1
+        factorized_data = []
+        for i, col in enumerate(self.base_table_cols):
+            if col not in self.fact_col_mapping:
+                # This column not factorized.
+                factorized_data.append(data[:, i])
+            else:
+                # This column is factorized.
+                for fact_col in self.fact_col_mapping[col]:
+                    num_bits = fact_col.num_bits
+                    if num_bits < 0:
+                        fact_data = data[:, i] & (word_mask >> -num_bits)
+                    else:
+                        fact_data = (data[:, i] >> num_bits) & word_mask
+                    factorized_data.append(fact_data)
+        return np.stack(factorized_data, axis=1)
+
+    def columns_in_join(self):
+        return self.columns
+
+    def ColumnIndex(self, name):
+        assert name in self.name_to_index, (name,
+                                            list(self.name_to_index.keys()))
+        return self.name_to_index[name]
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        batch, i = self.join_iter_dataset.get_next()
+        if i == 0:
+            # This is a new batch. Need to factorize it.
+            self.buffer = self._factorize_data(batch)
+        return self.buffer[i]

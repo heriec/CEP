@@ -8,7 +8,6 @@ factorized_sampler module.
 
 Using this class is not recommended.
 """
-import argparse
 import collections
 import hashlib
 import os
@@ -20,7 +19,9 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from ar.common import time_this, JoinTableAndColumnNames, SamplerBasedIterDataset
+from ar import datasets
+from ar.common import time_this, JoinTableAndColumnNames
+from ar.sampler.base import SamplerBasedIterDataset
 
 PRIMARY_RELATION = "title"
 CACHE_DIR = "./cache_fair/"
@@ -113,7 +114,8 @@ def join_count_tables(table_info, parsed_join_clauses, count_tables, join_how):
         )
 
     # NOTE: `np.nanprod()` treats `np.nan` as 1.
-    df_ret["cnt"] = np.nanprod([df_ret[f"{t}:cnt"] for t in table_info], axis=0)
+    df_ret["cnt"] = np.nanprod(
+        [df_ret[f"{t}:cnt"] for t in table_info], axis=0)
     return df_ret
 
 
@@ -311,7 +313,8 @@ class FairSampler(object):
             join_spec.join_clauses,
             "outer",
             filename="{}.df".format(join_spec.join_name))
-        self.jct_distribution = _make_distribution(self.join_count_table["cnt"])
+        self.jct_distribution = _make_distribution(
+            self.join_count_table["cnt"])
         self.table_info = get_table_info_from_join_count_table(
             self.join_count_table)
         self.table_names = join_spec.join_tables
@@ -343,7 +346,7 @@ class FairSampler(object):
         if self.all_columns is None:
             content_columns = [c for c in df.columns if not c.startswith("_")]
             indicator_columns = ["__in_{}".format(t) for t in self.table_names
-                                ] if self.add_full_join_indicators else []
+                                 ] if self.add_full_join_indicators else []
             fanout_columns = _get_fanout_columns(
                 self.table_info) if self.add_full_join_fanouts else []
             self.all_columns = content_columns + indicator_columns + fanout_columns
@@ -385,3 +388,13 @@ class FairSamplerIterDataset(SamplerBasedIterDataset):
 
     def _run_sampler(self):
         return self.fair_sampler.run(rng=self.rng)
+
+
+class SampleFromJoinIterDataset(SamplerBasedIterDataset):
+    """An IterableDataset that samples from a join on the fly."""
+
+    def _init_sampler(self):
+        pass
+
+    def _run_sampler(self):
+        raise NotImplementedError

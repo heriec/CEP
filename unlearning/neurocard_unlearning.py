@@ -12,11 +12,13 @@ from ray.tune import logger as tune_logger
 import torch
 import wandb
 
-from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, sql, transformer, utils
+from ar import common, datasets, join_utils, sql, transformer, utils
+from ar.sampler import factorized_sampler, fair_sampler
 from ar.neurocard import DataParallelPassthrough, NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, synflow_prune
+from unlearning.sampler import DeletedFactorizedSamplerIterDataset, RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
 
 
@@ -225,8 +227,8 @@ class NeuroCardUnlearning(NeuroCard):
         if self.sampler == 'fair_sampler':
             klass = fair_sampler.FairSamplerIterDataset
         else:
-            klass_remain = factorized_sampler.RemainFactorizedSamplerIterDataset
-            klass_deleted = factorized_sampler.DeletedFactorizedSamplerIterDataset
+            klass_remain = RemainFactorizedSamplerIterDataset
+            klass_deleted = DeletedFactorizedSamplerIterDataset
         join_iter_remain_dataset = klass_remain(
             loaded_tables,
             copy.deepcopy(join_spec),
@@ -260,14 +262,14 @@ class NeuroCardUnlearning(NeuroCard):
                                     sample_from_join_dataset=join_iter_remain_dataset)
 
         if self.factorize:
-            join_iter_remain_dataset = common.FactorizedSampleFromJoinIterDataset(
+            join_iter_remain_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
                 join_iter_remain_dataset,
                 base_table=table,
                 factorize_blacklist=self.dmol_cols if self.num_dmol else
                 self.factorize_blacklist if self.factorize_blacklist else [],
                 word_size_bits=self.word_size_bits,
                 factorize_fanouts=self.factorize_fanouts)
-            join_iter_deleted_dataset = common.FactorizedSampleFromJoinIterDataset(
+            join_iter_deleted_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
                 join_iter_deleted_dataset,
                 base_table=table,
                 factorize_blacklist=self.dmol_cols if self.num_dmol else

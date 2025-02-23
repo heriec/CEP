@@ -16,8 +16,9 @@ from torch import nn
 from torch.utils import data
 import wandb
 
-from ar import common, datasets, factorized_sampler, fair_sampler, join_utils, made, sql, transformer, utils
+from ar import common, datasets, join_utils, made, sql, transformer, utils
 from ar import estimators as estimators_lib
+from ar.sampler import factorized_sampler, fair_sampler
 import ar.train_utils as train_utils
 
 
@@ -663,7 +664,7 @@ class NeuroCard(tune.Trainable):
                                     sample_from_join_dataset=join_iter_dataset)
 
         if self.factorize:
-            join_iter_dataset = common.FactorizedSampleFromJoinIterDataset(
+            join_iter_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
                 join_iter_dataset,
                 base_table=table,
                 factorize_blacklist=self.dmol_cols if self.num_dmol else
@@ -705,8 +706,8 @@ class NeuroCard(tune.Trainable):
         fixed_ordering = self.MakeOrdering(table)
 
         table_num_columns = table_column_types = table_indexes = None
-        if isinstance(train_data, (common.SamplerBasedIterDataset,
-                                   common.FactorizedSampleFromJoinIterDataset)):
+        if isinstance(train_data, (factorized_sampler.SamplerBasedIterDataset,
+                                   factorized_sampler.FactorizedSampleFromJoinIterDataset)):
             table_num_columns = train_data.table_num_columns
             table_column_types = train_data.combined_columns_types
             table_indexes = train_data.table_indexes

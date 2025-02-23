@@ -18,7 +18,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ar import common, datasets, factorized_sampler, join_utils, made, transformer, utils
+from ar import common, datasets, join_utils, made, transformer, utils
+from ar.sampler import factorized_sampler
 
 
 # Pass VERBOSE=1 to make query evaluation more verbose.
