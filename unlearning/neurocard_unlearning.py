@@ -293,7 +293,7 @@ class NeuroCardUnlearning(NeuroCard):
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
                                     done=True)
             self._maybe_check_asserts(results, returns=None)
-            self.save_result_json(results)
+            self.save_result_json(results, eval=hasattr(self, 'eval'))
             return {
                 'epoch': 0,
                 'done': True,
@@ -474,8 +474,10 @@ class NeuroCardUnlearning(NeuroCard):
         print('Saved to:', PATH)
         return {'path': PATH}
 
-    def save_result_json(self, returns):
+    def save_result_json(self, returns, eval=False):
         result_file = f"result__{self.ul_method}_{self.join_spec.join_name}_{self.epochs}.json"
+        if eval:
+            result_file = f"eval__{result_file}"
         result_path = os.path.join(
             common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}

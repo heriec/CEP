@@ -9,6 +9,7 @@ import torch
 from unlearning.filter import get_filter_Spec
 from unlearning.neurocard_unlearning import NeuroCardUnlearning
 from utils import *
+from utils.config import load_eval_config, load_filter_config
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -19,6 +20,9 @@ if __name__ == '__main__':
                         type=str,
                         required=False,
                         help='List of experiments to run.')
+    parser.add_argument('--eval',
+                        action='store_true',
+                        help='Whether to evaluate the model.')
     # Resources per trial.
     parser.add_argument('--cpus',
                         default=6,
@@ -61,10 +65,15 @@ if __name__ == '__main__':
     for experiment_name in args.run:
         config = load_dataset_config(experiment_name)
         config['cwd'] = os.getcwd()
-        config['filters'] = load_config(args.filter, {})
+        config['filters'] = load_filter_config(args.filter)
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
             cur_config = load_unlearning_config(method, cur_config)
+            if args.eval:
+                cur_config = load_eval_config(method, cur_config)
+                cur_config['eval'] = True
+            else:
+                cur_config = load_unlearning_config(method, cur_config)
             name = f'{experiment_name}-{method}'
             experiments[name] = {
                 **tune_config,

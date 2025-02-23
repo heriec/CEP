@@ -1,0 +1,8 @@
+{
+    "ul_method": "fine-tune",
+    "epochs": 5,
+    "checkpoint_to_load": "./models/job-light-unlearning-a2be9f04-242c2616/fine-tune/imdb-3.8MB-model51.191-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-5epochs-5.12Mtups-seed0.pt",
+    "init_full_data_sampler": false,
+    "init_remain_data_sampler": false,
+    "init_deleted_data_sampler": false
+}
