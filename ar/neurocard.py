@@ -468,9 +468,16 @@ class NeuroCard(tune.Trainable):
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
-                table.cardinality = self.train_data.sampler.join_card if hasattr(
-                    self.train_data, 'sampler') else self.train_data.join_iter_dataset.sampler.join_card
+                if self.init_remain_data_sampler:
+                    table.cardinality = self.train_data.join_iter_dataset.sampler.join_card if self.factorize else self.train_data.sampler.join_card
+                else:
+                    join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/join_card'
+                    if os.path.exists(join_card_file):
+                        table.cardinality = int(open(join_card_file).read())
+                    else:
+                        raise 'join_card not found'
                 self.train_data.cardinality = table.cardinality
+                self.cardinality = table.cardinality
                 print('rows in full join', table.cardinality,
                       'cols in full join', len(table.columns), 'cols:', table)
             else:
@@ -780,6 +787,7 @@ class NeuroCard(tune.Trainable):
                         self.join_spec,
                         device=train_utils.get_device(),
                         shortcircuit=dropout,
+                        cardinality=self.cardinality,
                         do_fanout_scaling=do_fanout_scaling))
             else:
                 estimators.append(
@@ -790,6 +798,7 @@ class NeuroCard(tune.Trainable):
                         self.join_spec,
                         device=train_utils.get_device(),
                         shortcircuit=dropout,
+                        cardinality=self.cardinality,
                         do_fanout_scaling=do_fanout_scaling))
         return estimators
 
@@ -1040,7 +1049,8 @@ class NeuroCard(tune.Trainable):
 
     def save_result_json(self, returns):
         result_file = f"result__{self.join_spec.join_name}_{self.epochs}.json"
-        result_path = os.path.join(common.CACHE_DIR, self.join_spec.join_name, result_file)
+        result_path = os.path.join(
+            common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}
         if os.path.exists(result_path):
             with open(result_path, "r") as f:

@@ -102,10 +102,16 @@ class NeuroCardUnlearning(NeuroCard):
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
-                table.cardinality = self.train_data.sampler.join_card if hasattr(
-                    self.train_data, 'sampler') else self.train_data.join_iter_dataset.sampler.join_card
-                self.train_data.cardinality = table.cardinality
-                print('rows in full join', table.cardinality,
+                if self.init_remain_data_sampler:
+                    table.cardinality = self.train_data.join_iter_dataset.sampler.join_card if self.factorize else self.train_data.sampler.join_card
+                else:
+                    join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/remain/join_card'
+                    if os.path.exists(join_card_file):
+                        table.cardinality = int(open(join_card_file).read())
+                    else:
+                        raise Exception(f'{join_card_file} join_card not found')
+                self.cardinality = table.cardinality
+                print('rows in full join', table.cardinality, type(table.cardinality),
                       'cols in full join', len(table.columns), 'cols:', table)
             else:
                 # Train on a single table.
@@ -249,13 +255,14 @@ class NeuroCardUnlearning(NeuroCard):
             load_samples=self._load_samples)
 
         # @ fanout列inject
-        join_iter_dataset = full_data.join_iter_dataset if hasattr(
-            full_data, 'join_iter_dataset') else full_data
+        join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
         for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
             if ft_columns_type == common.TYPE_FANOUT:
                 vs = ft_columns.all_distinct_values
-                join_iter_remain_dataset.combined_columns[i].InjectDistribution(vs)
-                join_iter_deleted_dataset.combined_columns[i].InjectDistribution(vs)
+                join_iter_remain_dataset.combined_columns[i].InjectDistribution(
+                    vs)
+                join_iter_deleted_dataset.combined_columns[i].InjectDistribution(
+                    vs)
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
@@ -425,17 +432,16 @@ class NeuroCardUnlearning(NeuroCard):
     def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
             return {}
-        self.join_spec
         unlearning_model_folder = os.path.join(
             'models', self.join_spec.join_name)
         if not os.path.exists(unlearning_model_folder):
             os.makedirs(unlearning_model_folder)
+        json.dump(self.join_spec.filters, open(os.path.join(
+            unlearning_model_folder, '0-filter.json'), 'w'), indent=4)
         unlearning_model_folder = os.path.join(
             unlearning_model_folder, self.ul_method)
         if not os.path.exists(unlearning_model_folder):
             os.makedirs(unlearning_model_folder)
-        json.dump(self.join_spec.filters, open(os.path.join(
-            unlearning_model_folder, '0-filter.json'), 'w'), indent=4)
 
         # NOTE: see comment at ReportModel() call site about model size.
         if self.fixed_ordering is None:
