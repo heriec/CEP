@@ -8,7 +8,6 @@ import torch.nn as nn
 import wandb
 
 from ar import utils
-from ar.neurocard import TotalGradNorm
 import ar.train_utils as train_utils
 
 
@@ -192,7 +191,7 @@ def RunNegativeGradEpoch(split,
         if split == 'train':
             opt.zero_grad()
             loss.backward()
-            l2_grad_norm = TotalGradNorm(model.parameters())
+            l2_grad_norm = utils.TotalGradNorm(model.parameters())
 
             opt.step()
             if lr_scheduler is not None:
@@ -449,7 +448,7 @@ def RunProjectedGradientEpoch(model,
                 lr = base_lr
                 param.data -= lr * reg_grad
 
-        l2_grad_norm = TotalGradNorm(model.parameters())
+        l2_grad_norm = utils.TotalGradNorm(model.parameters())
 
         opt.step()
         if lr_scheduler is not None:
