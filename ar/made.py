@@ -968,6 +968,8 @@ class MADE(nn.Module):
         t = embed.weight.t()
         # Inference path will pass in output buffer, which shaves off a bit of
         # latency.
+        if out is not None:
+            out.resize_(logits_for_var.size(0), t.size(1))
         return torch.matmul(logits_for_var, t, out=out)
 
     def nll(self, logits, data, label_smoothing=0):
