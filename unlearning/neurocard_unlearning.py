@@ -41,6 +41,7 @@ class NeuroCardUnlearning(NeuroCard):
         wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
+            mode='offline',
             config=config,
             project=wandb_project)
 

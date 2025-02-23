@@ -4,9 +4,6 @@ import time
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, IterableDataset
-from torchvision.models.feature_extraction import create_feature_extractor
-from tqdm import tqdm
-import torch.nn.functional as F
 import torch.nn as nn
 import wandb
 

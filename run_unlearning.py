@@ -52,7 +52,6 @@ if __name__ == '__main__':
 
     tune_config = {
         'run': NeuroCardUnlearning,
-        'checkpoint_at_end': True,
         'resources_per_trial': {
             'gpu': num_gpus,
             'cpu': num_cpus,

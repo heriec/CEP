@@ -302,7 +302,7 @@ def MakeMade(
         for i in range(len(cols_to_train)):
             if cols_to_train[i].name in dmol_cols:
                 dmol_col_indexes.append(i)
-
+    print([c.DistributionSize() for c in cols_to_train])
     model = made.MADE(
         nin=len(cols_to_train),
         hidden_sizes=[scale] *
@@ -435,11 +435,11 @@ class NeuroCard(tune.Trainable):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        wandb.mode = "dryrun"
         wandb_project = config['__run']
         wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
+            mode='offline',
             config=config,
             project=wandb_project)
 

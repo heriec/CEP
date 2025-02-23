@@ -51,11 +51,11 @@ def operator_like(xs, like_pattern, negate=False):
 
 
 def operator_true(xs, v):
-    return np.ones_like(xs, dtype=np.bool)
+    return np.ones_like(xs, dtype=np.bool_)
 
 
 def operator_false(xs, v):
-    return np.zeros_like(xs, dtype=np.bool)
+    return np.zeros_like(xs, dtype=np.bool_)
 
 
 OPS = {
@@ -492,7 +492,7 @@ class ProgressiveSampling(CardEst):
     def _get_valids(self, distinct_values, op, val, natural_idx, num_samples):
         """Returns a float vec indicating the valid bins in distinct_values."""
         distinct_values, removed_nan = self._maybe_remove_nan(distinct_values)
-        valid_i = np.ones_like(distinct_values, np.bool)
+        valid_i = np.ones_like(distinct_values, np.bool_)
         for o, v in zip(op, val):
             # Use &= since we assume conjunction.
             valid_i &= OPS[o](distinct_values, v)
@@ -997,7 +997,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
                 # This column is factorized.  `valid` stores the valid values
                 # for this column for each operator.  At the very end, combine
                 # the valid values for the operatorsvia logical and.
-                valid = np.ones((len(op), len(distinct_values)), np.bool)
+                valid = np.ones((len(op), len(distinct_values)), np.bool_)
                 for i, (o, v) in enumerate(zip(op, val)):
                     # Handle the various operators.  For ops with a mask, we
                     # add a new dimension so that we can add the mask.  Refer
@@ -1149,7 +1149,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
             else:
                 assert p_op_dominant is None, 'This dominant operator ({}) is not supported.'.format(
                     p_op_dominant)
-                new_mask = np.zeros_like(s, dtype=np.bool)
+                new_mask = np.zeros_like(s, dtype=np.bool_)
                 if self.factor_mask[i] is not None:
                     new_mask |= self.factor_mask[i]
             self.factor_mask[i] = new_mask
@@ -1271,7 +1271,7 @@ class JoinSampling(CardEst):
     def _null_safe_get_valids(self, data_df, op, val):
         if op == 'IS_NULL':
             return pd.isnull(data_df)
-        overall_valid = np.zeros(len(data_df), dtype=np.bool)
+        overall_valid = np.zeros(len(data_df), dtype=np.bool_)
         isnull = pd.isnull(data_df)
         non_null_portion = data_df[~isnull]
         non_null_valid = OPS[op](non_null_portion, val)
