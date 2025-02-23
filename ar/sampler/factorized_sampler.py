@@ -7,7 +7,7 @@ import glog as log
 import numpy as np
 import pandas as pd
 
-from ar.common import Column
+from ar.common import Column, CACHE_DIR
 from torch.utils.data import IterableDataset
 from ar.factorized_sampler_lib import data_utils, rustlib, prepare_utils
 from ar.sampler.base import SamplerBasedIterDataset
@@ -211,6 +211,9 @@ class FactorizedSampler(object):
         root = join_spec.join_root
         self.join_card = self.jct_actors[root].jct["{}.weight".format(
             root)].sum()
+        # save join_card
+        with open(f'{CACHE_DIR}/{join_spec.join_name}/join_card', 'w') as f:
+            f.write(str(self.join_card))
 
     def take_jct_sample(self):
         sample = None
