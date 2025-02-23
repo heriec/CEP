@@ -1048,7 +1048,7 @@ class NeuroCard(tune.Trainable):
         return results
 
     def save_result_json(self, returns):
-        result_file = f"result__{self.join_spec.join_name}_{self.epochs}.json"
+        result_file = f"result__{self.epochs}.json"
         result_path = os.path.join(
             common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}

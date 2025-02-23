@@ -475,7 +475,7 @@ class NeuroCardUnlearning(NeuroCard):
         return {'path': PATH}
 
     def save_result_json(self, returns, eval=False):
-        result_file = f"result__{self.ul_method}_{self.join_spec.join_name}_{self.epochs}.json"
+        result_file = f"result__{self.ul_method}_{self.epochs}.json"
         if eval:
             result_file = f"eval__{result_file}"
         result_path = os.path.join(
