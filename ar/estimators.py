@@ -777,12 +777,11 @@ class ProgressiveSampling(CardEst):
                 num_classes = len(dvs)
                 probs_i = self.get_probs_for_col(logits,
                                                  natural_idx,
-                                                 num_classes=num_classes)
-
+                                                 num_classes=num_classes) # torch.Size([8000, 133]) 8000个样本，133为set值出现的概率
                 valid_i = valid_i_list[i]
                 if valid_i is not None:
                     probs_i *= valid_i
-                probs_i_summed = probs_i.sum(1)
+                probs_i_summed = probs_i.sum(1) # torch.Size([8000]) tensor([2.4164e-05, 2.4164e-05, 2.4164e-05,  ..., 2.4164e-05, 2.4164e-05, 2.4164e-05], device='cuda:0')
                 masked_probs.append(probs_i_summed)
 
                 if i == ncols - 1:
@@ -790,7 +789,7 @@ class ProgressiveSampling(CardEst):
 
                 # If some paths have vanished (~0 prob), assign some nonzero
                 # mass to the whole row so that multinomial() doesn't complain.
-                paths_vanished = (probs_i_summed <= 0).view(-1, 1)
+                paths_vanished = (probs_i_summed <= 0).view(-1, 1) # torch.Size([8000, 1])
                 probs_i = probs_i.masked_fill_(paths_vanished, 1.0)
 
                 samples_i = torch.multinomial(probs_i,
@@ -799,7 +798,7 @@ class ProgressiveSampling(CardEst):
 
                 # Make sure to revert the probabilities so that the final
                 # calculation is correct.
-                probs_i = probs_i.masked_fill_(paths_vanished, 0.0)
+                probs_i = probs_i.masked_fill_(paths_vanished, 0.0) # torch.Size([8000, 133])
                 # Only Factorized PS should go down this path.
                 if has_mask:
                     self.update_factor_mask(samples_i.view(-1,),
@@ -828,7 +827,8 @@ class ProgressiveSampling(CardEst):
         # Debug outputs.
         if 'VERBOSE' in os.environ:
             self._print_probs(columns, operators, vals, ordering, masked_probs)
-
+        print(len(masked_probs), masked_probs)
+        pd.DataFrame(masked_probs[1].cpu()).to_csv('masked_probs.csv')
         if len(masked_probs) > 1:
             # Doing this convoluted scheme because m_l[0] is a scalar, and
             # we want the correct shape to broadcast.
@@ -838,7 +838,7 @@ class ProgressiveSampling(CardEst):
             p *= masked_probs[0]
         else:
             p = masked_probs[0]
-
+        print("p:", p.size(), p)
         if self.do_fanout_scaling:
             num_fanouts = self.num_tables - 1
             num_indicators = self.num_tables
@@ -1229,4 +1229,5 @@ class Postgres(CardEst):
 
     def Close(self):
         self.cursor.close()
+        self.conn.close()
         self.conn.close()
