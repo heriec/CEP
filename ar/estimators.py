@@ -827,8 +827,6 @@ class ProgressiveSampling(CardEst):
         # Debug outputs.
         if 'VERBOSE' in os.environ:
             self._print_probs(columns, operators, vals, ordering, masked_probs)
-        print(len(masked_probs), masked_probs)
-        pd.DataFrame(masked_probs[1].cpu()).to_csv('masked_probs.csv')
         if len(masked_probs) > 1:
             # Doing this convoluted scheme because m_l[0] is a scalar, and
             # we want the correct shape to broadcast.
@@ -838,7 +836,6 @@ class ProgressiveSampling(CardEst):
             p *= masked_probs[0]
         else:
             p = masked_probs[0]
-        print("p:", p.size(), p)
         if self.do_fanout_scaling:
             num_fanouts = self.num_tables - 1
             num_indicators = self.num_tables
