@@ -98,17 +98,18 @@ class NeuroCardUnlearning(NeuroCard):
                 # for c in factorized_columns:
                 #     print('Factorized column:', c.name, c.all_distinct_values)
                 factorized_columns_bool = []
-                for col, (name, dv) in zip(join_iter_remain_dataset.join_iter_dataset.columns_in_join(), table_cols_domains):
-                    assert col.name.split(':')[-1] == name
-                    if col not in join_iter_remain_dataset.fact_col_mapping:
-                        print('###', col.all_distinct_values, dv)
-                        fcb = np.isin(col.all_distinct_values, dv)
-                        fcb[np.isnan(fcb)] = True
-                        factorized_columns_bool.append(fcb)
-                    else:
+                for i, col in enumerate(join_iter_remain_dataset.join_iter_dataset.columns_in_join()):
+                    if col in join_iter_remain_dataset.fact_col_mapping:
                         for fact_col in join_iter_remain_dataset.fact_col_mapping[col]:
                             factorized_columns_bool.append(np.ones(fact_col.distribution_size, dtype=bool))
-                print(factorized_columns_bool)
+                    elif col.name.startswith('__'):
+                        factorized_columns_bool.append(np.ones(col.distribution_size, dtype=bool))
+                    else:
+                        name, dv = table_cols_domains[i]
+                        fcb = np.isin(col.all_distinct_values, dv)
+                        fcb[np.isnan(col.all_distinct_values)] = True
+                        factorized_columns_bool.append(fcb)
+                self.factorized_columns_bool = factorized_columns_bool
                 self.join_spec = join_spec
                 self.train_data = join_iter_remain_dataset
                 self.deleted_data = join_iter_deleted_dataset
