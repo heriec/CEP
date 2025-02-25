@@ -28,6 +28,5 @@ if __name__ == "__main__":
             else:
                 for epoch in data:
                     result[epoch][model_name] = data[epoch]['results']['errors']
-    
+
     json.dump(result, open('result.json', 'w', encoding='utf-8'), indent=4)
-            

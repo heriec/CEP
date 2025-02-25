@@ -24,7 +24,7 @@ def filteredWorkload(queries_csv, join_spec):
     tables_dict = {}
     for table in tables:
         tables_dict[table] = datasets.TryLoad(
-            table, true_tables_path[table], use_cols=None, type_casts={},  escapechar='\\').data
+            table, true_tables_path[table], use_cols=None, type_casts={}, escapechar='\\').data
     # 生成正确的cardinality
     filtered_cardinalities = []
     for query in queries:
@@ -82,7 +82,7 @@ def filteredWorkload(queries_csv, join_spec):
     # 修改queries的cardinality
     result_data = []
     with open(queries_csv) as f:
-        for i, line in enumerate(f): 
+        for i, line in enumerate(f):
             line = line.strip()
             cell = line.split('#')
             cell[-1] = f'{filtered_cardinalities[i]}'

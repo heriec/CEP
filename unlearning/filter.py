@@ -45,13 +45,11 @@ def get_filter_Spec(filter_type, experiment):
             e['config']['filters'] = {
                 table: filter_struct['range_full']
             }
-            experiments['{}_{}_{}_{}'.format(table,  filter_struct['range_full']['att'], filter_type, 'range_full')] = e
+            experiments['{}_{}_{}_{}'.format(table, filter_struct['range_full']['att'], filter_type, 'range_full')] = e
             # TODO 方便测试，先只写一个
             return experiments
     elif filter_type == 'full':
         # TODO
         pass
-    
-    return experiments
-        
 
+    return experiments

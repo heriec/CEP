@@ -12,7 +12,7 @@ import torch.nn.functional as F
 
 from ar import masking
 
-## Notes on masking schemes
+# Notes on masking schemes
 #
 # Supported values of MASK_SCHEME: 0 (only works for natural ordering), 1 (for
 # arbitrary ordering).
@@ -33,7 +33,7 @@ from ar import masking
 #   Here, the first attention layer has a different mask than the subsequent
 #   layers.  See the detailed docstring of order_respecting_mask().
 #
-## Notes on unk_embeddings & pos_embeddings
+# Notes on unk_embeddings & pos_embeddings
 #
 #  pos_embeddings index: *position* of input sequence
 #    - aganostic to what column index it is (or even if it is SOS)
@@ -487,7 +487,7 @@ class Transformer(nn.Module):
                 #   (2) indexing into unk_embeddings is based on natural_idx.
                 dropped_repr = torch.cat((torch.zeros_like(
                     dropped_repr[:, 0:1, :]), dropped_repr[:, :-1, :]),
-                                         dim=1)
+                    dim=1)
             else:
                 dropped_repr = torch.cat(
                     (torch.zeros_like(dropped_repr[:, 0:1, :]), dropped_repr),

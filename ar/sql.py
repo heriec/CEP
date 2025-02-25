@@ -42,7 +42,7 @@ def _try_parse_literal(s):
         if isinstance(ret, tuple) or isinstance(ret, str):
             return ret
         return s
-    except:
+    except BaseException:
         return s
 
 

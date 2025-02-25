@@ -284,9 +284,9 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
     if filter is None:
         # 需要两个对象，一个是原始的，一个是删除的，否则后期会被修改
         csv_table_1 = TryLoad(table, data_dir + filepath,
-                              use_cols, type_casts={},  escapechar='\\')
+                              use_cols, type_casts={}, escapechar='\\')
         csv_table_2 = TryLoad(table, data_dir + filepath,
-                              use_cols, type_casts={},  escapechar='\\')
+                              use_cols, type_casts={}, escapechar='\\')
         return csv_table_1, csv_table_2
     return filterTable(filter, table, data_dir, use_cols)
 
@@ -325,8 +325,8 @@ def filterTable(filter, table, data_dir, use_cols):
         filter['att'] = columns[0]
     # 如果已经存在了，那么直接读取
     reamin_table, deleted_table = unlearningTableName(table, filter)
-    reamin_csv_path = os.path.join(data_dir, 'filter', reamin_table+'.csv')
-    deleted_csv_path = os.path.join(data_dir, 'filter', deleted_table+'.csv')
+    reamin_csv_path = os.path.join(data_dir, 'filter', reamin_table + '.csv')
+    deleted_csv_path = os.path.join(data_dir, 'filter', deleted_table + '.csv')
     if os.path.exists(reamin_csv_path) and os.path.exists(deleted_csv_path):
         remain = TryLoad(table, reamin_csv_path, use_cols,
                          type_casts={}, escapechar='\\')
@@ -334,7 +334,7 @@ def filterTable(filter, table, data_dir, use_cols):
                           type_casts={}, escapechar='\\')
         return remain, deleted
     csv_table = TryLoad(table, raw_table_path, try_load_parsed=False,
-                        type_casts={},  escapechar='\\')
+                        type_casts={}, escapechar='\\')
     data = csv_table.data
     if filter['type'] == 'equality':
         deleted_data = data[data[filter['att']] == filter['val']]

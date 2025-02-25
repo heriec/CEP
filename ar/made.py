@@ -9,7 +9,6 @@ import torch.nn.functional as F
 from ar import common, distributions, utils
 
 
-
 class MaskedLinear(nn.Linear):
 
     def __init__(self,
@@ -431,7 +430,7 @@ class MADE(nn.Module):
             isinstance(l, MaskedResidualBlock)
         ]
 
-        ### Precedence of several params determining ordering:
+        # Precedence of several params determining ordering:
         #
         # invoke_order
         # orderings
@@ -726,6 +725,7 @@ class MADE(nn.Module):
                             dropped_repr = self.unk_embeddings[i]
                         # During training, non-dropped 1's are scaled by
                         # 1/(1-p), so we clamp back to 1.
+
                         def dropout_p():
                             if self.fixed_dropout_p:
                                 return self.dropout_p
@@ -987,13 +987,13 @@ class MADE(nn.Module):
             data = data.long()
         nll = torch.zeros(logits.size()[0], device=logits.device)
         for i in range(self.nin):
-            logits_i = self.logits_for_col(i, logits) # [2048, 133]
+            logits_i = self.logits_for_col(i, logits)  # [2048, 133]
             if not self.UseDMoL(i):
 
                 if label_smoothing == 0:
                     loss = F.cross_entropy(logits_i,
                                            data[:, i],
-                                           reduction='none') # [2048, 133] [2048] 
+                                           reduction='none')  # [2048, 133] [2048]
                 else:
                     log_probs_i = logits_i.log_softmax(-1)
                     with torch.no_grad():

@@ -32,6 +32,7 @@ def synflow_prune(model, dataloader, ratio):
         score_dict = synflow_importance_score(model, dataloader)
     print("prune ok")
 
+
 def synflow_importance_score(
     model,
     dataloader,
@@ -76,7 +77,7 @@ def synflow_importance_score(
             xbhat = torch.zeros_like(model_out)
         xbhat += model_out
     xbhat += model_out
-    
+
     logps = []  # [batch size, num orders]
     assert len(model_logits) == num_orders_to_forward, len(
         model_logits)

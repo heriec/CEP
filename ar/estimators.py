@@ -154,10 +154,10 @@ class CardEst(object):
 def QueryToPredicate(columns, operators, vals, wrap_as_string_cols=None):
     """Converts from (c,o,v) to sql string (for Postgres)."""
     v_s = [
-        str(v).replace('T', ' ') if type(v) is np.datetime64 else v
+        str(v).replace('T', ' ') if isinstance(v, np.datetime64) else v
         for v in vals
     ]
-    v_s = ["\'" + v + "\'" if type(v) is str else str(v) for v in v_s]
+    v_s = ["\'" + v + "\'" if isinstance(v, str) else str(v) for v in v_s]
 
     if wrap_as_string_cols is not None:
         for i in range(len(columns)):
@@ -397,8 +397,8 @@ class ProgressiveSampling(CardEst):
         self.model.eval()
         self.table = table
         self.all_tables = set(join_spec.join_tables
-                             ) if join_spec is not None else _infer_table_names(
-                                 table.columns)
+                              ) if join_spec is not None else _infer_table_names(
+            table.columns)
         self.join_graph = join_spec.join_graph
         self.shortcircuit = shortcircuit
         self.do_fanout_scaling = do_fanout_scaling
@@ -434,7 +434,7 @@ class ProgressiveSampling(CardEst):
         self.dom_sizes = [c.DistributionSize() for c in self.table.columns]
         self.dom_sizes = np.cumsum(self.dom_sizes)
 
-        ########### Inference optimizations below.
+        # Inference optimizations below.
         self.traced_fwd = None
         # We can't seem to trace this because it depends on a scalar input.
         self.traced_encode_input = model.EncodeInput
@@ -466,7 +466,7 @@ class ProgressiveSampling(CardEst):
         for natural_idx in range(self.model.nin):
             self.logits_outs.append(
                 self.model.logits_for_col(natural_idx, self.init_logits))
-        ########### END inference opts
+        # END inference opts
 
         with torch.no_grad():
             self.kZeros = torch.zeros(self.num_samples,
@@ -507,7 +507,7 @@ class ProgressiveSampling(CardEst):
     def _truncate_val_string(self, val):
         truncated_vals = []
         for v in val:
-            if type(v) == tuple:
+            if isinstance(v, tuple):
                 new_val = str(list(v)[:20]) + '...' + str(
                     len(v) - 20) + ' more' if len(v) > 20 else list(v)
             else:
@@ -531,7 +531,7 @@ class ProgressiveSampling(CardEst):
     def get_probs_for_col(self, logits, natural_idx, num_classes):
         """Returns probabilities for column i given model and logits."""
         num_samples = logits.size()[0]
-        if False:  #self.model.UseDMoL(natural_idx):
+        if False:  # self.model.UseDMoL(natural_idx):
             dmol_params = self.model.logits_for_col(
                 natural_idx, logits)  # (num_samples, num_mixtures*3)
             logits_i = torch.zeros((num_samples, num_classes),
@@ -777,11 +777,12 @@ class ProgressiveSampling(CardEst):
                 num_classes = len(dvs)
                 probs_i = self.get_probs_for_col(logits,
                                                  natural_idx,
-                                                 num_classes=num_classes) # torch.Size([8000, 133]) 8000个样本，133为set值出现的概率
+                                                 num_classes=num_classes)  # torch.Size([8000, 133]) 8000个样本，133为set值出现的概率
                 valid_i = valid_i_list[i]
                 if valid_i is not None:
                     probs_i *= valid_i
-                probs_i_summed = probs_i.sum(1) # torch.Size([8000]) tensor([2.4164e-05, 2.4164e-05, 2.4164e-05,  ..., 2.4164e-05, 2.4164e-05, 2.4164e-05], device='cuda:0')
+                # torch.Size([8000]) tensor([2.4164e-05, 2.4164e-05, 2.4164e-05,  ..., 2.4164e-05, 2.4164e-05, 2.4164e-05], device='cuda:0')
+                probs_i_summed = probs_i.sum(1)
                 masked_probs.append(probs_i_summed)
 
                 if i == ncols - 1:
@@ -789,7 +790,7 @@ class ProgressiveSampling(CardEst):
 
                 # If some paths have vanished (~0 prob), assign some nonzero
                 # mass to the whole row so that multinomial() doesn't complain.
-                paths_vanished = (probs_i_summed <= 0).view(-1, 1) # torch.Size([8000, 1])
+                paths_vanished = (probs_i_summed <= 0).view(-1, 1)  # torch.Size([8000, 1])
                 probs_i = probs_i.masked_fill_(paths_vanished, 1.0)
 
                 samples_i = torch.multinomial(probs_i,
@@ -798,7 +799,7 @@ class ProgressiveSampling(CardEst):
 
                 # Make sure to revert the probabilities so that the final
                 # calculation is correct.
-                probs_i = probs_i.masked_fill_(paths_vanished, 0.0) # torch.Size([8000, 133])
+                probs_i = probs_i.masked_fill_(paths_vanished, 0.0)  # torch.Size([8000, 133])
                 # Only Factorized PS should go down this path.
                 if has_mask:
                     self.update_factor_mask(samples_i.view(-1,),
@@ -1050,7 +1051,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
         # or if this col is the first subvar
         # or if we don't need to maintain a mask for this predicate.
         if self.fact_table.columns[natural_idx].factor_id in [None, 0
-                                                             ] or not has_mask:
+                                                              ] or not has_mask:
             self.factor_mask = None
 
         return valid, has_mask
@@ -1151,6 +1152,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
                 if self.factor_mask[i] is not None:
                     new_mask |= self.factor_mask[i]
             self.factor_mask[i] = new_mask
+
 
 class Postgres(CardEst):
 

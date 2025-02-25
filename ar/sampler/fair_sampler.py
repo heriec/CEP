@@ -135,7 +135,7 @@ def load_or_create_join_count_table(join_clauses, join_how, filename=None):
             df = pickle.load(f)
         assert isinstance(df, pd.DataFrame), type(df)
         return df
-    except:
+    except BaseException:
         log.info("Creating the join count table.")
         table_info, parsed_join_clauses = get_table_info(join_clauses)
         log.info("Loading tables {}".format(", ".join(t for t in table_info)))

@@ -12,11 +12,11 @@ def get_device():
 
 
 def weight_init(m):
-    if type(m) == made.MaskedLinear or type(m) == nn.Linear:
+    if isinstance(m, made.MaskedLinear) or isinstance(m, nn.Linear):
         nn.init.xavier_uniform_(m.weight)
         if m.bias is not None:
             nn.init.zeros_(m.bias)
-    if type(m) == nn.Embedding:
+    if isinstance(m, nn.Embedding):
         nn.init.normal_(m.weight, std=0.02)
 
 

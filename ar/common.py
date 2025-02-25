@@ -424,6 +424,7 @@ class TableDataset(Dataset):
     def __getitem__(self, idx):
         return self.tuples[idx]
 
+
 class FactorizedTable(Dataset):
     """Wraps a TableDataset to factorize large-card columns."""
 
@@ -505,7 +506,6 @@ class FactorizedTable(Dataset):
         return self.factorized_tuples[idx]
 
 
-
 def ConcatTables(tables,
                  join_keys,
                  disambiguate_column_names=False,
@@ -570,6 +570,7 @@ def Discretize(col, data=None, fail_out_of_domain=True):
             bin_ids = bin_ids[bin_ids >= 0]
 
     return bin_ids.astype(np.int32, copy=False)
+
 
 def JoinTableAndColumnNames(table_name, column_name, sep=':'):
     return '{}{}{}'.format(table_name, sep, column_name)

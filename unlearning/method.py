@@ -152,7 +152,7 @@ def RunNegativeGradEpoch(split,
                 xbhat, xb, label_smoothing=label_smoothing).mean()
             loss2 = model.nll(
                 delbhat, delb, label_smoothing=label_smoothing).mean()
-            loss = alpha*loss1 - (1-alpha)*loss2
+            loss = alpha * loss1 - (1 - alpha) * loss2
         else:
             # Average across orderings & then across minibatch.
             #
@@ -184,7 +184,7 @@ def RunNegativeGradEpoch(split,
             logps2 = logps2.logsumexp(dim=1) + torch.log(
                 torch.tensor(1.0 / nsamples, device=logps2.device))
 
-            loss = alpha*(-logps1).mean() - (1-alpha)*(-logps2).mean()
+            loss = alpha * (-logps1).mean() - (1 - alpha) * (-logps2).mean()
 
         losses.append(loss.detach().item())
 
@@ -294,7 +294,7 @@ def RunProjectedGradientEpoch(model,
         k = torch.sum((torch.cumsum(
             retain_svd[layer]['S'], dim=0) / torch.sum(retain_svd[layer]['S'])) <= retained_var)
         print(
-            f"{k.item()}\t {retain_svd[layer]['S'].shape[0]}\t {100*k.item()/retain_svd[layer]['S'].shape[0]:.06f}")
+            f"{k.item()}\t {retain_svd[layer]['S'].shape[0]}\t {100 * k.item() / retain_svd[layer]['S'].shape[0]:.06f}")
 
         M = retain_svd[layer]['U'][:, :k]
         P[layer] = torch.mm(M, M.t()).float()
@@ -638,7 +638,7 @@ def compute_retain_svd(full_svd, model, data, upto=100, epochs=1, printer=print)
                 device), full_svd[layer]['S'].to(device)
             M = torch.mm(torch.mm(U, torch.diag(S**2)), U.t())
 
-            M1 = M - covar[layer]/min_epochs
+            M1 = M - covar[layer] / min_epochs
             U1_, S1sq_, _ = torch.svd(M1)
             retain_svd[layer] = {'U': U1_, 'S': torch.sqrt(S1sq_)}
             printer(
