@@ -735,6 +735,13 @@ class ProgressiveSampling(CardEst):
                 logits = self.model.forward_with_encoded_input(inp)
         return logits
 
+    def threshold_probs_i(self, probs_i, threshold=2e-6):
+        probs_i  = probs_i  - threshold
+        probs_i[probs_i < 0] = 0
+        # renormalization
+        probs_i = probs_i / probs_i.sum(dim=1).view(-1, 1)
+        return probs_i
+
     @profile
     def _sample_n(self,
                   num_samples,
@@ -778,6 +785,10 @@ class ProgressiveSampling(CardEst):
                 probs_i = self.get_probs_for_col(logits,
                                                  natural_idx,
                                                  num_classes=num_classes)  # torch.Size([8000, 133]) 8000个样本，133为set值出现的概率
+
+                # @ 阈值处理
+                probs_i = self.threshold_probs_i(probs_i)
+
                 valid_i = valid_i_list[i]
                 if valid_i is not None:
                     probs_i *= valid_i
