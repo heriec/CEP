@@ -72,6 +72,7 @@ class NeuroCardUnlearning(NeuroCard):
             loaded_tables = []
             deleted_tables = []
             full_tables = []
+            table_cols_domains = []
             for t in self.join_tables:
                 print('Loading', t)
                 remain, deleted = datasets.LoadTableDynamic(
@@ -81,6 +82,10 @@ class NeuroCardUnlearning(NeuroCard):
                 full_tables.append(datasets.LoadImdb(
                     t, use_cols=self.use_cols))
                 # 由于删除数据会改变分布，所以需要注入之前的分布
+                # 获取之前拿到新的dv值
+                for c in remain.columns:
+                    if c.name not in self.join_keys[t]:
+                        table_cols_domains.append((c.name, c.all_distinct_values))
                 remain.injectColumn(full_tables[-1])
                 deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
@@ -89,7 +94,21 @@ class NeuroCardUnlearning(NeuroCard):
 
                 join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
                     loaded_tables, deleted_tables, self.full_data)
-
+                # factorized_columns = join_iter_remain_dataset.columns_in_join()
+                # for c in factorized_columns:
+                #     print('Factorized column:', c.name, c.all_distinct_values)
+                factorized_columns_bool = []
+                for col, (name, dv) in zip(join_iter_remain_dataset.join_iter_dataset.columns_in_join(), table_cols_domains):
+                    assert col.name.split(':')[-1] == name
+                    if col not in join_iter_remain_dataset.fact_col_mapping:
+                        print('###', col.all_distinct_values, dv)
+                        fcb = np.isin(col.all_distinct_values, dv)
+                        fcb[np.isnan(fcb)] = True
+                        factorized_columns_bool.append(fcb)
+                    else:
+                        for fact_col in join_iter_remain_dataset.fact_col_mapping[col]:
+                            factorized_columns_bool.append(np.ones(fact_col.distribution_size, dtype=bool))
+                print(factorized_columns_bool)
                 self.join_spec = join_spec
                 self.train_data = join_iter_remain_dataset
                 self.deleted_data = join_iter_deleted_dataset

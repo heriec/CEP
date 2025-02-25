@@ -987,13 +987,13 @@ class MADE(nn.Module):
             data = data.long()
         nll = torch.zeros(logits.size()[0], device=logits.device)
         for i in range(self.nin):
-            logits_i = self.logits_for_col(i, logits)
+            logits_i = self.logits_for_col(i, logits) # [2048, 133]
             if not self.UseDMoL(i):
 
                 if label_smoothing == 0:
                     loss = F.cross_entropy(logits_i,
                                            data[:, i],
-                                           reduction='none')
+                                           reduction='none') # [2048, 133] [2048] 
                 else:
                     log_probs_i = logits_i.log_softmax(-1)
                     with torch.no_grad():
