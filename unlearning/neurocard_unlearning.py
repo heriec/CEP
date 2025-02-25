@@ -174,17 +174,17 @@ class NeuroCardUnlearning(NeuroCard):
         if self.use_transformer:
             opt = torch.optim.Adam(
                 list(model.parameters()),
-                2e-4,
+                self.start_lr,
                 # betas=(0.9, 0.98),  # B in Lingvo; in Trfmr paper.
                 betas=(0.9, 0.997),  # A in Lingvo.
                 eps=1e-9,
             )
         else:
             if self.optimizer == 'adam':
-                opt = torch.optim.Adam(list(model.parameters()), 2e-4)
+                opt = torch.optim.Adam(list(model.parameters()), self.start_lr)
             else:
                 print('Using Adagrad')
-                opt = torch.optim.Adagrad(list(model.parameters()), 2e-4)
+                opt = torch.optim.Adagrad(list(model.parameters()), self.start_lr)
         print('Optimizer:', opt)
         self.opt = opt
 
@@ -196,14 +196,14 @@ class NeuroCardUnlearning(NeuroCard):
         elif self.lr_scheduler == 'OneCycleLR':
             # Warms up to max_lr, then decays to ~0.
             self.lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
-                opt, max_lr=2e-3, total_steps=total_steps)
+                opt, max_lr=self.max_lr, total_steps=total_steps)
         elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
                 'OneCycleLR-'):
             warmup_percentage = float(self.lr_scheduler.split('-')[-1])
             # Warms up to max_lr, then decays to ~0.
             self.lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
                 opt,
-                max_lr=2e-3,
+                max_lr=self.max_lr,
                 total_steps=total_steps,
                 pct_start=warmup_percentage)
         elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
