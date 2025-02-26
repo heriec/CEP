@@ -4,6 +4,7 @@
     "pre_model": "./models/imdb-3.8MB-model55.613-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-7epochs-7.17Mtups-seed0.pt",
     "lr_scheduler": "CosineAnnealingLR",
     "start_lr": 0.02,
+    "sampler_batch_size": 8192,
     "init_full_data_sampler": false,
     "init_remain_data_sampler": true,
     "init_deleted_data_sampler": false
