@@ -14,6 +14,7 @@ import wandb
 
 from ar import common, datasets, join_utils, sql, transformer, utils
 from ar.sampler import factorized_sampler, fair_sampler
+from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
@@ -448,6 +449,38 @@ class NeuroCardUnlearning(NeuroCard):
             self._maybe_check_asserts(results, returns)
         self.save_result_json(returns)
         return returns
+
+    def MakeProgressiveSamplers(self,
+                                model,
+                                train_data,
+                                do_fanout_scaling=False):
+        estimators = []
+        dropout = self.dropout or self.per_row_dropout
+        for n in self.eval_psamples:
+            if self.factorize:
+                estimators.append(
+                    estimators_lib.FactorizedProgressiveSampling(
+                        model,
+                        train_data,
+                        n,
+                        self.join_spec,
+                        device=train_utils.get_device(),
+                        shortcircuit=dropout,
+                        cardinality=self.cardinality,
+                        do_fanout_scaling=do_fanout_scaling,
+                        fcb=self.factorized_columns_bool))
+            else:
+                estimators.append(
+                    estimators_lib.ProgressiveSampling(
+                        model,
+                        train_data,
+                        n,
+                        self.join_spec,
+                        device=train_utils.get_device(),
+                        shortcircuit=dropout,
+                        cardinality=self.cardinality,
+                        do_fanout_scaling=do_fanout_scaling))
+        return estimators
 
     def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
