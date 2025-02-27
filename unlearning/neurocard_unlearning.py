@@ -84,11 +84,12 @@ class NeuroCardUnlearning(NeuroCard):
                     t, use_cols=self.use_cols))
                 # 由于删除数据会改变分布，所以需要注入之前的分布
                 # 获取之前拿到新的dv值
-                for c in remain.columns:
-                    if c.name not in self.join_keys[t]:
-                        table_cols_domains.append((c.name, c.all_distinct_values))
-                remain.injectColumn(full_tables[-1])
-                deleted.injectColumn(full_tables[-1])
+                if self.ul_method != 'retrain':
+                    for c in remain.columns:
+                        if c.name not in self.join_keys[t]:
+                            table_cols_domains.append((c.name, c.all_distinct_values))
+                    remain.injectColumn(full_tables[-1])
+                    deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
                 _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(
                     full_tables)
@@ -276,14 +277,15 @@ class NeuroCardUnlearning(NeuroCard):
             load_samples=self._load_samples)
 
         # @ fanout列inject
-        join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
-        for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
-            if ft_columns_type == common.TYPE_FANOUT:
-                vs = ft_columns.all_distinct_values
-                join_iter_remain_dataset.combined_columns[i].InjectDistribution(
-                    vs)
-                join_iter_deleted_dataset.combined_columns[i].InjectDistribution(
-                    vs)
+        if self.ul_method != 'retrain':
+            join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
+            for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
+                if ft_columns_type == common.TYPE_FANOUT:
+                    vs = ft_columns.all_distinct_values
+                    join_iter_remain_dataset.combined_columns[i].InjectDistribution(
+                        vs)
+                    join_iter_deleted_dataset.combined_columns[i].InjectDistribution(
+                        vs)
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
