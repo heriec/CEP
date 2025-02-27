@@ -1,6 +1,8 @@
+import copy
 import torch
 from torch.nn import Conv2d
-
+from torch import nn
+from torch.nn.utils import prune
 from ar import train_utils
 
 
@@ -33,10 +35,7 @@ def synflow_prune(model, dataloader, ratio):
     print("prune ok")
 
 
-def synflow_importance_score(
-    model,
-    dataloader,
-):
+def synflow_importance_score(model, dataloader):
     @torch.no_grad()
     def linearize(model):
         signs = {}
@@ -95,13 +94,69 @@ def synflow_importance_score(
     for m in model.modules():
         if isinstance(m, (Conv2d,)):
             if hasattr(m, "weight_orig"):
-                score_dict[(m, "weight")] = (
-                    m.weight_orig.grad.data * m.weight.data
-                ).abs()
+                score_dict[(m, "weight")] = (m.weight_orig.grad.data * m.weight.data).abs()
             else:
-
-                score_dict[(m, "weight")] = (
-                    m.weight.grad.data * m.weight.data).abs()
+                score_dict[(m, "weight")] = (m.weight.grad.data * m.weight.data).abs()
     model.zero_grad()
     nonlinearize(model, signs)
     return score_dict
+
+
+def omp_prune(model, rewind_state_dict, dataloader, rate, random_prune):
+    check_sparsity(model)
+    pruning_model(model, rate, random_prune)
+    check_sparsity(model)
+    current_mask = extract_mask(model.state_dict())
+    remove_prune(model)
+
+    # weight rewinding
+    # rewind, rewind_state_dict is a full model architecture without masks
+    model.load_state_dict(rewind_state_dict, strict=False)
+    prune_model_custom(model, current_mask)
+
+
+def pruning_model(model, px, random_prune):
+    print("Apply Unstructured Random Pruning Globally (all conv layers)")
+    parameters_to_prune = []
+    for name, m in model.named_modules():
+        if isinstance(m, nn.Linear):
+            parameters_to_prune.append((m, "weight"))
+
+    parameters_to_prune = tuple(parameters_to_prune)
+    pruning_method = prune.RandomUnstructured if random_prune else prune.L1Unstructured
+    print(f"Apply {pruning_method} Pruning Globally (all conv layers)")
+    prune.global_unstructured(
+        parameters_to_prune,
+        pruning_method=pruning_method,
+        amount=px,
+    )
+
+
+def remove_prune(model):
+    print("Remove hooks for multiplying masks (all conv layers)")
+    for name, m in model.named_modules():
+        if isinstance(m, nn.Linear):
+            prune.remove(m, "weight")
+
+
+def extract_mask(model_dict):
+    """Mask operation function"""
+    new_dict = {}
+    for key in model_dict.keys():
+        if "mask" in key:
+            new_dict[key] = copy.deepcopy(model_dict[key])
+
+    return new_dict
+
+
+def prune_model_custom(model, mask_dict):
+    print("Pruning with custom mask (all conv layers)")
+    for name, m in model.named_modules():
+        if isinstance(m, nn.Linear):
+            mask_name = name + ".weight_mask"
+            if mask_name in mask_dict.keys():
+                prune.CustomFromMask.apply(
+                    m, "weight", mask=mask_dict[name + ".weight_mask"]
+                )
+            else:
+                print("Can not find [{}] in mask_dict".format(mask_name))
