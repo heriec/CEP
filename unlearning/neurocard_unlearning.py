@@ -84,10 +84,10 @@ class NeuroCardUnlearning(NeuroCard):
                     t, use_cols=self.use_cols))
                 # 由于删除数据会改变分布，所以需要注入之前的分布
                 # 获取之前拿到新的dv值
+                for c in remain.columns:
+                    if c.name not in self.join_keys[t]:
+                        table_cols_domains.append((c.name, c.all_distinct_values))
                 if self.ul_method != 'retrain':
-                    for c in remain.columns:
-                        if c.name not in self.join_keys[t]:
-                            table_cols_domains.append((c.name, c.all_distinct_values))
                     remain.injectColumn(full_tables[-1])
                     deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
