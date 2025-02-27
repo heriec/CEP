@@ -102,7 +102,7 @@ def synflow_importance_score(model, dataloader):
     return score_dict
 
 
-def omp_prune(model, rewind_state_dict, dataloader, rate, random_prune):
+def omp_prune(model, rewind_state_dict, rate, random_prune):
     check_sparsity(model)
     pruning_model(model, rate, random_prune)
     check_sparsity(model)
@@ -111,8 +111,9 @@ def omp_prune(model, rewind_state_dict, dataloader, rate, random_prune):
 
     # weight rewinding
     # rewind, rewind_state_dict is a full model architecture without masks
-    model.load_state_dict(rewind_state_dict, strict=False)
+    model.load_state_dict(torch.load(rewind_state_dict), strict=False)
     prune_model_custom(model, current_mask)
+    return model
 
 
 def pruning_model(model, px, random_prune):

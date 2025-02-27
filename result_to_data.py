@@ -79,7 +79,7 @@ def draw_box_plot(data):
 
 
 if __name__ == "__main__":
-    filters = 'imdb-title-range_full-production_year-1999~2010_0.1'
+    filters = 'imdb-title-range_full-production_year-1999~2010_1'
     folder_path = find_folder_path(filters)
     print(folder_path)
     json = export_json(folder_path)
