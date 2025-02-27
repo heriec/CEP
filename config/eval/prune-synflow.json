@@ -1,5 +1,6 @@
 {
     "ul_method": "prune-synflow",
+    "epochs": 0,
     "checkpoint_to_load": "./models/job-light-unlearning-a2be9f04-242c2616/prune-synflow/imdb-3.8MB-model51.145-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-5epochs-5.12Mtups-seed0.pt.pt",
     "init_full_data_sampler": false,
     "init_remain_data_sampler": false,
