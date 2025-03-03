@@ -1,6 +1,6 @@
 {
     "ul_method": "fine-tune",
-    "epochs": 10,
+    "epochs": 20,
     "pre_model": "./models/imdb-3.8MB-model55.613-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-7epochs-7.17Mtups-seed0.pt",
     "sampler_batch_size": 8192,
     "init_full_data_sampler": false,
