@@ -468,7 +468,7 @@ class NeuroCard(tune.Trainable):
                 table_primary_index = [t.name for t in loaded_tables].index(
                     self.join_spec.join_root)
                 # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
-                if self.init_remain_data_sampler:
+                if hasattr(self, 'init_remain_data_sampler') and self.init_remain_data_sampler:
                     table.cardinality = self.train_data.join_iter_dataset.sampler.join_card if self.factorize else self.train_data.sampler.join_card
                 else:
                     join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/join_card'
