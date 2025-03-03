@@ -1,6 +1,6 @@
 {
     "ul_method": "retrain",
-    "epochs": 5,
+    "epochs": 10,
     "init_full_data_sampler": false,
     "init_remain_data_sampler": true,
     "init_deleted_data_sampler": false
