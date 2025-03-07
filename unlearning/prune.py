@@ -11,7 +11,7 @@ def check_sparsity(model):
     zero_sum = 0
 
     for name, m in model.named_modules():
-        if isinstance(m, Conv2d):
+        if isinstance(m, made.MaskedLinear):
             sum_list = sum_list + float(m.weight.nelement())
             zero_sum = zero_sum + float(torch.sum(m.weight == 0))
 
@@ -32,6 +32,12 @@ def synflow_prune(model, dataloader, ratio):
     each_ratio = 1 - (1 - ratio) ** (1 / iteration_number)
     for _ in range(iteration_number):
         score_dict = synflow_importance_score(model, dataloader)
+        prune.global_unstructured(
+            parameters=score_dict.keys(),
+            pruning_method=prune.L1Unstructured,
+            amount=each_ratio,
+            importance_scores=score_dict,
+        )
     print("prune ok")
 
 
@@ -88,17 +94,13 @@ def synflow_importance_score(model, dataloader):
     logps = logps.logsumexp(dim=1) + torch.log(
         torch.tensor(1.0 / num_orders_to_forward, device=logps.device))
     loss = (-logps).mean()
-    loss.detach()
     loss.backward()
 
     for m in model.modules():
-        if isinstance(m, (Conv2d,)):
-            if hasattr(m, "weight_orig"):
-                score_dict[(m, "weight")] = (m.weight_orig.grad.data * m.weight.data).abs()
-            else:
-                score_dict[(m, "weight")] = (m.weight.grad.data * m.weight.data).abs()
-    model.zero_grad()
+        if isinstance(m, made.MaskedLinear) and m.weight.grad is not None:
+            score_dict[(m, "weight")] = (m.weight.grad.data * m.weight.data).abs()
     nonlinearize(model, signs)
+    model.zero_grad()
     return score_dict
 
 
