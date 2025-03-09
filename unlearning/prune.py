@@ -1,9 +1,9 @@
 import copy
+import pandas as pd
 import torch
-from torch.nn import Conv2d
 from torch import nn
 from torch.nn.utils import prune
-from ar import train_utils
+from ar import train_utils, made
 
 
 def check_sparsity(model):
@@ -30,7 +30,7 @@ def synflow_prune(model, dataloader, ratio):
         100  # In SynFlow Paper, an iteration number of 100 performs well
     )
     each_ratio = 1 - (1 - ratio) ** (1 / iteration_number)
-    for _ in range(iteration_number):
+    for j in range(iteration_number):
         score_dict = synflow_importance_score(model, dataloader)
         prune.global_unstructured(
             parameters=score_dict.keys(),
@@ -38,6 +38,10 @@ def synflow_prune(model, dataloader, ratio):
             amount=each_ratio,
             importance_scores=score_dict,
         )
+        # for i, m in enumerate(model.modules()):
+        #     if isinstance(m, made.MaskedLinear) and j in [0, 99]:
+        #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
+        #             f"{m}_{j}_weight_{i}.csv", index=False)
     print("prune ok")
 
 
@@ -97,10 +101,12 @@ def synflow_importance_score(model, dataloader):
     loss.backward()
 
     for m in model.modules():
-        if isinstance(m, made.MaskedLinear) and m.weight.grad is not None:
-            score_dict[(m, "weight")] = (m.weight.grad.data * m.weight.data).abs()
-    nonlinearize(model, signs)
+        if isinstance(m, made.MaskedLinear):
+            # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
+            grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+            score_dict[(m, "weight")] = (grad * m.weight.data).abs()
     model.zero_grad()
+    nonlinearize(model, signs)
     return score_dict
 
 

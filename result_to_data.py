@@ -23,12 +23,12 @@ def find_folder_path(filters):
 
 
 def export_json(folder_path):
-    pattern = os.path.join(folder_path, 'result__*.json')
+    pattern = os.path.join(folder_path, 'result__*_20.json')
     files = glob.glob(pattern)
 
     result = dict()
 
-    for i in range(1, 6):
+    for i in range(1, 21):
         result[f'{i}'] = {}
 
     for file in files:
@@ -64,9 +64,9 @@ def draw_box_plot(data):
     df = pd.DataFrame({'epoch': epochs, 'q-rror': values, 'model': groups})
 
     # 绘制分组箱线图
-    plt.figure(figsize=(10, 6), constrained_layout=True)
+    plt.figure(figsize=(16, 6), constrained_layout=True)
     order = ['baseline', 'retrain', 'fine-tune', 'negatgrad', 'projected-gradient', 'prune-synflow']
-    sns.boxplot(x='epoch', y='q-rror', hue='model', data=df, hue_order=order)
+    sns.boxplot(x='epoch', y='q-rror', hue='model', data=df, hue_order=None)
 
     plt.ylim(0.5, 14)
     plt.title('Boxplot of Model Errors by Epoch')
