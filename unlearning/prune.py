@@ -169,3 +169,15 @@ def prune_model_custom(model, mask_dict):
                 )
             else:
                 print("Can not find [{}] in mask_dict".format(mask_name))
+
+def prune_col(model, fcb):
+    # 先剪枝 embeddings
+    for idx, embed in enumerate(model.embeddings):
+        col_len = len(fcb[idx])
+        assert col_len == embed.weight.shape[0]
+        # fcb[idx] 拓展到 embed.weight.shape[1]
+        f = torch.tensor(fcb[idx], dtype=torch.bool, device=embed.weight.device)
+        expanded_tensor = f.repeat(embed.weight.shape[1], 1).T
+        prune.custom_from_mask(embed, name="weight", mask=expanded_tensor)
+        # prune.remove(embed, "weight")
+    return model
