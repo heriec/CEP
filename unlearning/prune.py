@@ -26,7 +26,7 @@ def check_sparsity(model):
     return remain_weight_ratie
 
 
-def synflow_prune(model, dataloader, ratio):
+def global_prune(model, dataloader, ratio, method="synflow"):
     iteration_number = (
         100  # In SynFlow Paper, an iteration number of 100 performs well
     )
@@ -36,7 +36,18 @@ def synflow_prune(model, dataloader, ratio):
     #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
     #             f"{m}_0_weight_{i}.csv", index=False)
     for j in range(iteration_number):
-        score_dict = synflow_importance_score(model, dataloader)
+
+        if method == "synflow":
+            score_dict = synflow_score(model, dataloader)
+        elif method == "synflow_grad":
+            score_dict = synflow_grad_score(model, dataloader)
+        elif method == "opt_iter":
+            score_dict = opt_iter_score(model, dataloader)
+        elif method == "opt_iter_grad":
+            score_dict = opt_iter_grad_score(model, dataloader)
+        else:
+            raise ValueError("Invalid method")
+
         prune.global_unstructured(
             parameters=score_dict.keys(),
             pruning_method=prune.L1Unstructured,
@@ -57,7 +68,68 @@ def synflow_prune(model, dataloader, ratio):
     print("prune ok")
 
 
-def synflow_importance_score(model, dataloader):
+def step(model, xb):
+    if isinstance(xb, list):
+        # This happens if using data.TensorDataset.
+        assert len(xb) == 1, xb
+        xb = xb[0]
+    xb = xb.float().to(train_utils.get_device(), non_blocking=True)
+    xbhat = None
+    model_logits = []
+    for i in range(1):
+        if hasattr(model, 'update_masks'):
+            # We want to update_masks even for first ever batch.
+            model.update_masks()
+
+        model_out = model(xb)
+        model_logits.append(model_out)
+        if xbhat is None:
+            xbhat = torch.zeros_like(model_out)
+        xbhat += model_out
+    xbhat += model_out
+
+    loss = model.nll(xbhat, xb).mean()
+    return loss
+
+
+def synflow_score(model, dataloader):
+    torch.set_grad_enabled(True)
+    model.train()
+    score_dict = {}
+    model.zero_grad()
+    loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
+    xb = next(iter(loader))
+    loss = step(model, xb)
+    loss.backward()
+
+    for m in model.modules():
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+            # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
+            grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+            score_dict[(m, "weight")] = (grad * m.weight).abs()
+    model.zero_grad()
+    return score_dict
+
+
+def synflow_grad_score(model, dataloader):
+    torch.set_grad_enabled(True)
+    model.train()
+    score_dict = {}
+    model.zero_grad()
+    loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
+    xb = next(iter(loader))
+    loss = step(model, xb)
+    loss.backward()
+
+    for m in model.modules():
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+            grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+            score_dict[(m, "weight")] = (grad).abs()
+    model.zero_grad()
+    return score_dict
+
+
+def opt_iter_score(model, dataloader):
     @torch.no_grad()
     def linearize(model):
         signs = {}
@@ -78,29 +150,35 @@ def synflow_importance_score(model, dataloader):
     signs = linearize(model)
 
     loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
-    num_orders_to_forward = 1
+    for idx, xb in enumerate(loader):
+        loss = step(model, xb)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        print(f"idx: {idx}, loss: {loss.item()}")
+
+        if idx > 5:
+            break
+
+    for m in model.modules():
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+            grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+            score_dict[(m, "weight")] = (grad * m.weight).abs()
+    model.zero_grad()
+    nonlinearize(model, signs)
+    return score_dict
+
+
+def opt_iter_grad_score(model, dataloader):
+    torch.set_grad_enabled(True)
+    opt = torch.optim.Adam(list(model.parameters()), 0.005)
+    model.train()
+    score_dict = {}
+
+    loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
     # xb = next(iter(loader))
     for idx, xb in enumerate(loader):
-        if isinstance(xb, list):
-            # This happens if using data.TensorDataset.
-            assert len(xb) == 1, xb
-            xb = xb[0]
-        xb = xb.float().to(train_utils.get_device(), non_blocking=True)
-        xbhat = None
-        model_logits = []
-        for i in range(num_orders_to_forward):
-            if hasattr(model, 'update_masks'):
-                # We want to update_masks even for first ever batch.
-                model.update_masks()
-
-            model_out = model(xb)
-            model_logits.append(model_out)
-            if xbhat is None:
-                xbhat = torch.zeros_like(model_out)
-            xbhat += model_out
-        xbhat += model_out
-
-        loss = model.nll(xbhat, xb).mean()
+        loss = step(model, xb)
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -115,7 +193,6 @@ def synflow_importance_score(model, dataloader):
             grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
             score_dict[(m, "weight")] = (grad).abs()
     model.zero_grad()
-    nonlinearize(model, signs)
     return score_dict
 
 

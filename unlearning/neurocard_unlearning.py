@@ -19,7 +19,7 @@ from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
-from unlearning.prune import check_sparsity, omp_prune, synflow_prune
+from unlearning.prune import check_sparsity, omp_prune, global_prune
 from unlearning.sampler import DeletedFactorizedSamplerIterDataset, RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
 
@@ -393,7 +393,7 @@ class NeuroCardUnlearning(NeuroCard):
                 if self.only_first_use and self.epoch != 0:
                     pass
                 else:
-                    synflow_prune(self.model, self.train_data, self.rate)
+                    global_prune(self.model, self.train_data, self.rate, self.prune_method)
                     check_sparsity(self.model)
                 mean_epoch_train_loss = run_epoch(
                     'train',
