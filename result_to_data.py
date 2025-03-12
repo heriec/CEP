@@ -23,12 +23,12 @@ def find_folder_path(filters):
 
 
 def export_json(folder_path):
-    pattern = os.path.join(folder_path, 'result__*_20.json')
+    pattern = os.path.join(folder_path, 'result__*_70.json')
     files = glob.glob(pattern)
 
     result = dict()
 
-    for i in range(1, 21):
+    for i in range(1, 71):
         result[f'{i}'] = {}
 
     for file in files:
@@ -58,13 +58,13 @@ def draw_box_plot(data):
         for model_name, errors in models.items():
             values.extend(errors)
             groups.extend([model_name] * len(errors))  # 提取'model'作为类别名
-            epochs.extend([f'epoch {epoch}'] * len(errors))
+            epochs.extend([f'{epoch}'] * len(errors))
 
     # 创建 DataFrame
     df = pd.DataFrame({'epoch': epochs, 'q-rror': values, 'model': groups})
 
     # 绘制分组箱线图
-    plt.figure(figsize=(16, 6), constrained_layout=True)
+    plt.figure(figsize=(40, 6), constrained_layout=True)
     order = ['baseline', 'retrain', 'fine-tune', 'negatgrad', 'projected-gradient', 'prune-synflow']
     sns.boxplot(x='epoch', y='q-rror', hue='model', data=df, hue_order=None)
 
@@ -73,7 +73,7 @@ def draw_box_plot(data):
     plt.xlabel('epoch')
     plt.ylabel('q-error')
     plt.legend(bbox_to_anchor=(1, 1), loc='upper left', title='Model')
-    plt.axhline(y=2.45, color='r', linestyle='--')
+    plt.axhline(y=1, color='r', linestyle='--')
     # plt.show()
     plt.savefig('box_plot.png')
 
