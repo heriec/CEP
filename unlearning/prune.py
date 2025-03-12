@@ -1,4 +1,5 @@
 import copy
+import numpy as np
 import pandas as pd
 import torch
 from torch import nn
@@ -11,7 +12,7 @@ def check_sparsity(model):
     zero_sum = 0
 
     for name, m in model.named_modules():
-        if isinstance(m, made.MaskedLinear):
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             sum_list = sum_list + float(m.weight.nelement())
             zero_sum = zero_sum + float(torch.sum(m.weight == 0))
 
@@ -30,6 +31,10 @@ def synflow_prune(model, dataloader, ratio):
         100  # In SynFlow Paper, an iteration number of 100 performs well
     )
     each_ratio = 1 - (1 - ratio) ** (1 / iteration_number)
+    # for i, m in enumerate(model.modules()):
+    #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+    #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
+    #             f"{m}_0_weight_{i}.csv", index=False)
     for j in range(iteration_number):
         score_dict = synflow_importance_score(model, dataloader)
         prune.global_unstructured(
@@ -39,9 +44,16 @@ def synflow_prune(model, dataloader, ratio):
             importance_scores=score_dict,
         )
         # for i, m in enumerate(model.modules()):
-        #     if isinstance(m, made.MaskedLinear) and j in [0, 99]:
+        #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
         #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
         #             f"{m}_{j}_weight_{i}.csv", index=False)
+    # for i, m in enumerate(model.modules()):
+    #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+    #         prune.remove(m, "weight")
+    # for i, m in enumerate(model.modules()):
+    #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+    #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
+    #             f"{m}_99_weight_{i}.csv", index=False)
     print("prune ok")
 
 
@@ -60,51 +72,48 @@ def synflow_importance_score(model, dataloader):
         for name, param in model.state_dict().items():
             param.mul_(signs[name])
     torch.set_grad_enabled(True)
-    model.eval()  # Crucial! BatchNorm will break the conservation laws for synaptic saliency
-    model.zero_grad()
+    opt = torch.optim.Adam(list(model.parameters()), 0.005)
+    model.train()
     score_dict = {}
     signs = linearize(model)
 
     loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
-    num_orders_to_forward = len(model.orderings)
-    xb = next(iter(loader))
-    if isinstance(xb, list):
-        # This happens if using data.TensorDataset.
-        assert len(xb) == 1, xb
-        xb = xb[0]
-    xb = xb.float().to(train_utils.get_device(), non_blocking=True)
-    xbhat = None
-    model_logits = []
-    for i in range(num_orders_to_forward):
-        if hasattr(model, 'update_masks'):
-            # We want to update_masks even for first ever batch.
-            model.update_masks()
+    num_orders_to_forward = 1
+    # xb = next(iter(loader))
+    for idx, xb in enumerate(loader):
+        if isinstance(xb, list):
+            # This happens if using data.TensorDataset.
+            assert len(xb) == 1, xb
+            xb = xb[0]
+        xb = xb.float().to(train_utils.get_device(), non_blocking=True)
+        xbhat = None
+        model_logits = []
+        for i in range(num_orders_to_forward):
+            if hasattr(model, 'update_masks'):
+                # We want to update_masks even for first ever batch.
+                model.update_masks()
 
-        model_out = model(xb)
-        model_logits.append(model_out)
-        if xbhat is None:
-            xbhat = torch.zeros_like(model_out)
+            model_out = model(xb)
+            model_logits.append(model_out)
+            if xbhat is None:
+                xbhat = torch.zeros_like(model_out)
+            xbhat += model_out
         xbhat += model_out
-    xbhat += model_out
 
-    logps = []  # [batch size, num orders]
-    assert len(model_logits) == num_orders_to_forward, len(
-        model_logits)
-    for logits in model_logits:
-        # Note the minus.
-        logps.append(
-            -model.nll(logits, xb))
-    logps = torch.stack(logps, dim=1)
-    logps = logps.logsumexp(dim=1) + torch.log(
-        torch.tensor(1.0 / num_orders_to_forward, device=logps.device))
-    loss = (-logps).mean()
-    loss.backward()
+        loss = model.nll(xbhat, xb).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        print(f"idx: {idx}, loss: {loss.item()}")
+
+        if idx > 5:
+            break
 
     for m in model.modules():
-        if isinstance(m, made.MaskedLinear):
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
             grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
-            score_dict[(m, "weight")] = (grad * m.weight.data).abs()
+            score_dict[(m, "weight")] = (grad).abs()
     model.zero_grad()
     nonlinearize(model, signs)
     return score_dict
@@ -169,6 +178,7 @@ def prune_model_custom(model, mask_dict):
                 )
             else:
                 print("Can not find [{}] in mask_dict".format(mask_name))
+
 
 def prune_col(model, fcb):
     # 先剪枝 embeddings
