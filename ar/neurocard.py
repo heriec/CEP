@@ -7,6 +7,7 @@ import os
 import pprint
 import time
 
+from matplotlib import pyplot as plt
 import numpy as np
 import pandas as pd
 from ray import tune
@@ -416,13 +417,15 @@ class NeuroCard(tune.Trainable):
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
         wandb_project = config['__run']
-        wandb.init(name=os.path.basename(
+        run = wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
             mode='offline',
             config=config,
             project=wandb_project)
-
+        self.run = run
+        self.best_bits = np.inf
+        self.eval_bits = []
         self.epoch = 0
 
         if isinstance(self.join_tables, int):
@@ -905,36 +908,52 @@ class NeuroCard(tune.Trainable):
     def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
             return {}
-
-        # NOTE: see comment at ReportModel() call site about model size.
-        if self.fixed_ordering is None:
-            if self.seed is not None:
-                PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}.pt'.format(
-                    self.dataset, self.mb, self.model.model_bits,
-                    self.model.name(), self.epoch, self.seed)
+        tmp_checkpoint_dir = self.run.dir
+        PATH = f'{tmp_checkpoint_dir}/tmp.pt'
+        self.eval_bits.append(self.model.model_bits)
+        if self.best_bits > self.model.model_bits:
+            self.best_bits = self.model.model_bits
+            print("test best bits:", self.best_bits)
+            torch.save(self.model.state_dict(), PATH)
+        done = self.epoch >= self.epochs
+        if done:
+            # NOTE: see comment at ReportModel() call site about model size.
+            best_path = PATH
+            if self.fixed_ordering is None:
+                if self.seed is not None:
+                    PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}.pt'.format(
+                        self.dataset, self.mb, self.best_bits,
+                        self.model.name(), self.epoch, self.seed)
+                else:
+                    PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-{}.pt'.format(
+                        self.dataset, self.mb, self.best_bits,
+                        self.model.name(), self.epoch, self.seed, time.time())
             else:
-                PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-{}.pt'.format(
-                    self.dataset, self.mb, self.model.model_bits,
-                    self.model.name(), self.epoch, self.seed, time.time())
-        else:
-            PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-order{}.pt'.format(
-                self.dataset, self.mb, self.model.model_bits, self.model.name(),
-                self.epoch, self.seed,
-                str(self.order_seed) if self.order_seed is not None else
-                '_'.join(map(str, self.fixed_ordering))[:60])
+                PATH = 'models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-order{}.pt'.format(
+                    self.dataset, self.mb, self.best_bits, self.model.name(),
+                    self.epoch, self.seed,
+                    str(self.order_seed) if self.order_seed is not None else
+                    '_'.join(map(str, self.fixed_ordering))[:60])
 
-        if self.dataset == 'imdb':
-            tuples_seen = self.bs * self.max_steps * self.epochs
-            PATH = PATH.replace(
-                '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
+            if self.dataset == 'imdb':
+                tuples_seen = self.bs * self.max_steps * self.epochs
+                PATH = PATH.replace(
+                    '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
 
-            if len(self.join_tables) == 1:
-                PATH = PATH.replace('imdb',
-                                    'indep-{}'.format(self.join_tables[0]))
+                if len(self.join_tables) == 1:
+                    PATH = PATH.replace('imdb',
+                                        'indep-{}'.format(self.join_tables[0]))
+            import shutil
+            shutil.copy(best_path, PATH)
+            print('Saved to:', PATH)
+            wandb.save(PATH)
+            # 绘制eval_bits曲线
+            plt.plot(self.eval_bits)
+            plt.xlabel('epoch')
+            plt.ylabel('eval_bits')
+            plt.title('eval_bits')
+            plt.savefig(f'{tmp_checkpoint_dir}/eval_bits.png')
 
-        torch.save(self.model.state_dict(), PATH)
-        wandb.save(PATH)
-        print('Saved to:', PATH)
         return {'path': PATH}
 
     def stop(self):

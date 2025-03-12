@@ -1,7 +1,7 @@
 {
     "num_eval_queries_per_iteration": 70,
     "num_eval_queries_at_end": 70,
-    "epochs": 10,
+    "epochs": 40,
     "seed": 0,
     "layers": 4,
     "warmups": 0.05,
@@ -65,7 +65,7 @@
     "use_cols": "simple",
     "max_steps": {
         "grid_search": [
-            500
+            128
         ]
     },
     "loader_workers": 4,

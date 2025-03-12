@@ -38,6 +38,8 @@ if __name__ == '__main__':
 
     tune_config = {
         'run': NeuroCard,
+        'checkpoint_at_end': True,
+        'checkpoint_freq': 1,
         'resources_per_trial': {
             'gpu': num_gpus,
             'cpu': num_cpus,
