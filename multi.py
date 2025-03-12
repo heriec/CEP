@@ -75,7 +75,7 @@ def draw_box_plot(data):
     plt.legend(bbox_to_anchor=(1, 1), loc='upper left', title='Model')
     plt.axhline(y=1, color='r', linestyle='--')
     # plt.show()
-    plt.savefig('box_plot.png')
+    plt.savefig('multi.png')
 
 
 if __name__ == "__main__":
