@@ -170,7 +170,21 @@ def opt_iter_score(model, dataloader):
 
 
 def opt_iter_grad_score(model, dataloader):
+    @torch.no_grad()
+    def linearize(model):
+        signs = {}
+        for name, param in model.state_dict().items():
+            signs[name] = torch.sign(param)
+            param.abs_()
+        return signs
+
+    @torch.no_grad()
+    def nonlinearize(model, signs):
+        # model.float()
+        for name, param in model.state_dict().items():
+            param.mul_(signs[name])
     torch.set_grad_enabled(True)
+    signs = linearize(model)
     opt = torch.optim.Adam(list(model.parameters()), 0.005)
     model.train()
     score_dict = {}
@@ -193,6 +207,7 @@ def opt_iter_grad_score(model, dataloader):
             grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
             score_dict[(m, "weight")] = (grad).abs()
     model.zero_grad()
+    nonlinearize(model, signs)
     return score_dict
 
 
