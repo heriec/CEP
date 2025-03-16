@@ -5,6 +5,7 @@ import torch
 from torch import nn
 from torch.nn.utils import prune
 from ar import train_utils, made
+from unlearning import sparsegpt
 
 
 def check_sparsity(model):
@@ -35,6 +36,10 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
     #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
     #             f"{m}_0_weight_{i}.csv", index=False)
+
+    if method == "sparsegpt":
+        sparsegpt.opt_sequential(model, dataloader)
+        return
     for j in range(iteration_number):
 
         if method == "synflow":
