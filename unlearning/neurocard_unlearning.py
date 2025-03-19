@@ -19,7 +19,7 @@ from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
-from unlearning.prune import check_sparsity, omp_prune, global_prune
+from unlearning.prune import check_sparsity, global_prune
 from unlearning.sampler import DeletedFactorizedSamplerIterDataset, RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
 
@@ -395,30 +395,6 @@ class NeuroCardUnlearning(NeuroCard):
                 else:
                     global_prune(self.model, self.train_data, self.rate, self.prune_method)
                     check_sparsity(self.model)
-                mean_epoch_train_loss = run_epoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    self.train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'prune-omp':
-                if self.only_first_use and self.epoch != 0:
-                    pass
-                else:
-                    omp_prune(self.model, self.pre_model, self.rate, hasattr(
-                        self, 'random_prune') and self.random_prune)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
