@@ -5,6 +5,7 @@ import torch
 import torch.nn as nn
 
 from ar import made, train_utils
+from torch.nn.utils import prune
 
 DEBUG = False
 
@@ -54,8 +55,6 @@ class SparseGPT:
         self, sparsity, prunen=0, prunem=0, blocksize=128, percdamp=.01
     ):
         W = self.layer.weight.data.clone()
-        if isinstance(self.layer, nn.Conv2d):
-            W = W.flatten(1)
         W = W.float()
 
         tick = time.time()
@@ -195,6 +194,11 @@ def opt_sequential(model, dataloader, nsamples=128, sparsity=0.2, prunen=0, prun
             gpts[name].fasterprune(
                 sparsity, prunen=prunen, prunem=prunem, percdamp=percdamp, blocksize=blocksize
             )
+            linear = gpts[name].layer
+            mask = torch.zeros_like(linear.weight.data)
+            mask[linear.weight.data != 0] = 1
+
+            prune.custom_from_mask(linear, name="weight", mask=mask)
             gpts[name].free()
 
         for j in range(nsamples):
