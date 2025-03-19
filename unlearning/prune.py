@@ -216,67 +216,6 @@ def opt_iter_grad_score(model, dataloader):
     return score_dict
 
 
-def omp_prune(model, rewind_state_dict, rate, random_prune):
-    check_sparsity(model)
-    pruning_model(model, rate, random_prune)
-    check_sparsity(model)
-    current_mask = extract_mask(model.state_dict())
-    remove_prune(model)
-
-    # weight rewinding
-    # rewind, rewind_state_dict is a full model architecture without masks
-    model.load_state_dict(torch.load(rewind_state_dict), strict=False)
-    prune_model_custom(model, current_mask)
-    return model
-
-
-def pruning_model(model, px, random_prune):
-    print("Apply Unstructured Random Pruning Globally (all conv layers)")
-    parameters_to_prune = []
-    for name, m in model.named_modules():
-        if isinstance(m, nn.Linear):
-            parameters_to_prune.append((m, "weight"))
-
-    parameters_to_prune = tuple(parameters_to_prune)
-    pruning_method = prune.RandomUnstructured if random_prune else prune.L1Unstructured
-    print(f"Apply {pruning_method} Pruning Globally (all conv layers)")
-    prune.global_unstructured(
-        parameters_to_prune,
-        pruning_method=pruning_method,
-        amount=px,
-    )
-
-
-def remove_prune(model):
-    print("Remove hooks for multiplying masks (all conv layers)")
-    for name, m in model.named_modules():
-        if isinstance(m, nn.Linear):
-            prune.remove(m, "weight")
-
-
-def extract_mask(model_dict):
-    """Mask operation function"""
-    new_dict = {}
-    for key in model_dict.keys():
-        if "mask" in key:
-            new_dict[key] = copy.deepcopy(model_dict[key])
-
-    return new_dict
-
-
-def prune_model_custom(model, mask_dict):
-    print("Pruning with custom mask (all conv layers)")
-    for name, m in model.named_modules():
-        if isinstance(m, nn.Linear):
-            mask_name = name + ".weight_mask"
-            if mask_name in mask_dict.keys():
-                prune.CustomFromMask.apply(
-                    m, "weight", mask=mask_dict[name + ".weight_mask"]
-                )
-            else:
-                print("Can not find [{}] in mask_dict".format(mask_name))
-
-
 def prune_col(model, fcb):
     # 先剪枝 embeddings
     for idx, embed in enumerate(model.embeddings):
