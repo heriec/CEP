@@ -6,6 +6,7 @@ from torch import nn
 from torch.nn.utils import prune
 from ar import train_utils, made
 from unlearning import sparsegpt
+from unlearning.TransTailor import filter_score
 
 
 def check_sparsity(model):
@@ -40,6 +41,15 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     if method == "sparsegpt":
         sparsegpt.opt_sequential(model, dataloader)
         return
+    elif method == "filter_score":
+        score_dict = filter_score(model, dataloader)
+        prune.global_unstructured(
+            parameters=score_dict.keys(),
+            pruning_method=prune.L1Unstructured,
+            amount=ratio,
+            importance_scores=score_dict,
+        )
+        return
     for j in range(iteration_number):
 
         if method == "synflow":
@@ -70,6 +80,16 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
     #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
     #             f"{m}_99_weight_{i}.csv", index=False)
+
+    # col = {}
+    # row = {}
+    # for i, key in enumerate(score_dict.keys()):
+    #     x = score_dict[key].mean(dim=0).cpu().detach().numpy()
+    #     # 每列的平均值
+    #     pd.Series(x).to_csv(f"{key}_{i}_col.csv", index=False)
+    #     # 每行的平均值
+    #     y = score_dict[key].mean(dim=1).cpu().detach().numpy()
+    #     pd.Series(y).to_csv(f"{key}_{i}_row.csv", index=False)
     print("prune ok")
 
 
