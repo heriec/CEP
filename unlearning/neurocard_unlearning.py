@@ -9,6 +9,7 @@ import time
 
 from matplotlib import pyplot as plt
 import numpy as np
+import pandas as pd
 from ray.tune import logger as tune_logger
 import torch
 import wandb
@@ -18,6 +19,7 @@ from ar.sampler import factorized_sampler, fair_sampler
 from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
+from unlearning.Restructure import restructure
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, global_prune
 from unlearning.sampler import DeletedFactorizedSamplerIterDataset, RemainFactorizedSamplerIterDataset
@@ -75,6 +77,7 @@ class NeuroCardUnlearning(NeuroCard):
         if self.dataset == 'imdb':
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
+            retain_tables = []
             deleted_tables = []
             full_tables = []
             table_cols_domains = []
@@ -91,10 +94,13 @@ class NeuroCardUnlearning(NeuroCard):
                 for c in remain.columns:
                     if c.name not in self.join_keys[t]:
                         table_cols_domains.append((c.name, c.all_distinct_values))
+                retain_tables.append(copy.deepcopy(remain))
                 if self.ul_method != 'retrain':
                     remain.injectColumn(full_tables[-1])
                     deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
+                self.join_iter_dataset_retain = self.MakeSamplerDatasetLoaderRetain(retain_tables)
+
                 _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(
                     full_tables)
 
@@ -172,6 +178,16 @@ class NeuroCardUnlearning(NeuroCard):
             model.apply(train_utils.weight_init)
         self.model = model
 
+        if hasattr(self, 'pre_model') and self.pre_model:
+            model.load_state_dict(torch.load(self.pre_model))
+            print('Loaded pre_model:', self.pre_model)
+        if self.checkpoint_to_load:
+            self.LoadCheckpoint()
+
+        if self.ul_method == 'restructure':
+            restructure(model, self.factorized_columns_bool)
+            model = model.to(train_utils.get_device())
+
         if self.use_data_parallel:
             self.model = utils.DataParallelPassthrough(self.model)
 
@@ -228,11 +244,6 @@ class NeuroCardUnlearning(NeuroCard):
             assert self.lr_scheduler is None, self.lr_scheduler
 
         self.tbx_logger = tune_logger.TBXLogger(self.config, self.logdir)
-        if hasattr(self, 'pre_model') and self.pre_model:
-            model.load_state_dict(torch.load(self.pre_model))
-            print('Loaded pre_model:', self.pre_model)
-        if self.checkpoint_to_load:
-            self.LoadCheckpoint()
 
         self.loaded_queries = None
         self.oracle_cards = None
@@ -251,6 +262,32 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
+
+    def MakeSamplerDatasetLoaderRetain(self, loaded_tables):
+        join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
+        join_iter_retain_dataset = RemainFactorizedSamplerIterDataset(
+            loaded_tables,
+            join_spec,
+            sample_batch_size=self.sampler_batch_size,
+            disambiguate_column_names=True,
+            # Only initialize the sampler if training.
+            initialize_sampler=True,
+            save_samples=self._save_samples,
+            load_samples=self._load_samples)
+        table = common.ConcatTables(loaded_tables,
+                                    self.join_keys,
+                                    sample_from_join_dataset=join_iter_retain_dataset)
+
+        if self.factorize:
+            join_iter_retain_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
+                join_iter_retain_dataset,
+                base_table=table,
+                factorize_blacklist=self.dmol_cols if self.num_dmol else
+                self.factorize_blacklist if self.factorize_blacklist else [],
+                word_size_bits=self.word_size_bits,
+                factorize_fanouts=self.factorize_fanouts)
+
+        return join_iter_retain_dataset
 
     def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables, full_data):
         assert self.sampler in ['fair_sampler',
@@ -313,6 +350,66 @@ class NeuroCardUnlearning(NeuroCard):
 
         return join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table
 
+    def evaluate(self, num_queries, done, estimators=None):
+        model = self.model
+        if isinstance(model, utils.DataParallelPassthrough):
+            model = model.module
+        model.eval()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.synchronize()
+
+        results = {}
+        if num_queries:
+            if estimators is None:
+                train_data = self.train_data if self.factorize else self.table
+                if hasattr(self, 'join_iter_dataset_retain'):
+                    train_data = self.join_iter_dataset_retain
+                estimators = self.MakeProgressiveSamplers(
+                    model,
+                    train_data,
+                    do_fanout_scaling=(self.dataset == 'imdb'))
+
+            assert self.loaded_queries is not None
+            num_queries = min(len(self.loaded_queries), num_queries)
+            for i in range(num_queries):
+                print('Query {}:'.format(i), end=' ')
+                query = self.loaded_queries[i]
+                self.Query(estimators,
+                           oracle_card=None if self.oracle_cards is None else
+                           self.oracle_cards[i],
+                           query=query,
+                           table=self.table,
+                           oracle_est=self.oracle)
+                if i % 100 == 0:
+                    for est in estimators:
+                        est.report()
+
+            for est in estimators:
+                results['errors'] = [float(item) for item in est.errs]
+                results[str(est) + '_max'] = np.max(est.errs)
+                results[str(est) + '_p99'] = np.quantile(est.errs, 0.99)
+                results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
+                results[str(est) + '_median'] = np.median(est.errs)
+                est.report()
+
+                df = pd.DataFrame({
+                    'dur_ms': pd.Series(est.query_dur_ms),
+                    'errs': pd.Series(est.errs),
+                    'true_cards': pd.Series(est.true_cards),
+                    'est_cards': pd.Series(est.est_cards)
+                })
+                # series = pd.Series(est.query_dur_ms)
+                print(df.describe())
+                ul_method_part = f"_{self.ul_method}" if hasattr(
+                    self, 'ul_method') and self.ul_method else ""
+                csv_file = f'{str(est)}{ul_method_part}.csv'
+                csv_path = os.path.join(
+                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                df.to_csv(csv_path, index=False)
+
+        return results
+    
     def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load:
@@ -326,7 +423,9 @@ class NeuroCardUnlearning(NeuroCard):
                 'done': True,
                 'results': results,
             }
-
+        train_data = self.train_data
+        if hasattr(self, 'join_iter_dataset_retain'):
+            train_data = self.join_iter_dataset_retain
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             if self.ul_method in ['fine-tune', 'retrain']:
@@ -354,7 +453,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
-                    remain_data=self.train_data,
+                    remain_data=train_data,
                     deleted_data=self.deleted_data,
                     val_data=self.train_data,
                     batch_size=self.bs,
@@ -399,7 +498,26 @@ class NeuroCardUnlearning(NeuroCard):
                     'train',
                     self.model,
                     self.opt,
-                    self.train_data,
+                    train_data,
+                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    batch_size=self.bs,
+                    epoch_num=self.epoch,
+                    epochs=self.epochs,
+                    log_every=100,
+                    table_bits=self.table_bits,
+                    warmups=self.warmups,
+                    loader=self.loader,
+                    constant_lr=self.constant_lr,
+                    summary_writer=self.tbx_logger._file_writer,
+                    lr_scheduler=self.lr_scheduler,
+                    custom_lr_lambda=self.custom_lr_lambda,
+                    label_smoothing=self.label_smoothing)
+            elif self.ul_method == 'restructure':
+                mean_epoch_train_loss = run_epoch(
+                    'train',
+                    self.model,
+                    self.opt,
+                    train_data,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
@@ -442,8 +560,8 @@ class NeuroCardUnlearning(NeuroCard):
                     'test',
                     self.model,
                     opt=None,
-                    train_data=self.train_data,
-                    val_data=self.train_data,
+                    train_data=train_data,
+                    val_data=train_data,
                     batch_size=1024,
                     upto=None if self.dataset != 'imdb' else 20,
                     log_every=200,
