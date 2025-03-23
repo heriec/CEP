@@ -77,7 +77,6 @@ class NeuroCardUnlearning(NeuroCard):
         if self.dataset == 'imdb':
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
-            retain_tables = []
             deleted_tables = []
             full_tables = []
             table_cols_domains = []
@@ -89,30 +88,27 @@ class NeuroCardUnlearning(NeuroCard):
                 deleted_tables.append(deleted)
                 full_tables.append(datasets.LoadImdb(
                     t, use_cols=self.use_cols))
-                # 由于删除数据会改变分布，所以需要注入之前的分布
-                # 获取之前拿到新的dv值
+                # 拿到新的dv值
                 for c in remain.columns:
                     if c.name not in self.join_keys[t]:
                         table_cols_domains.append((c.name, c.all_distinct_values))
-                retain_tables.append(copy.deepcopy(remain))
-                if self.ul_method != 'retrain':
+                # 由于删除数据会改变分布，所以需要注入之前的分布
+                if not self.restructure:
                     remain.injectColumn(full_tables[-1])
                     deleted.injectColumn(full_tables[-1])
             if len(self.join_tables) > 1:
-                self.join_iter_dataset_retain = self.MakeSamplerDatasetLoaderRetain(retain_tables)
-
                 _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(
                     full_tables)
 
                 join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table = self.MakeSamplerDatasetLoaderFilter(
-                    loaded_tables, deleted_tables, self.full_data)
+                    loaded_tables, deleted_tables, self.full_data, restructure=self.restructure)
                 # factorized_columns = join_iter_remain_dataset.columns_in_join()
                 # for c in factorized_columns:
                 #     print('Factorized column:', c.name, c.all_distinct_values)
                 factorized_columns_bool = []
-                for i, col in enumerate(join_iter_remain_dataset.join_iter_dataset.columns_in_join()):
-                    if col in join_iter_remain_dataset.fact_col_mapping:
-                        for fact_col in join_iter_remain_dataset.fact_col_mapping[col]:
+                for i, col in enumerate(self.full_data.join_iter_dataset.columns_in_join()):
+                    if col in self.full_data.fact_col_mapping:
+                        for fact_col in self.full_data.fact_col_mapping[col]:
                             factorized_columns_bool.append(np.ones(fact_col.distribution_size, dtype=bool))
                     elif col.name.startswith('__'):
                         factorized_columns_bool.append(np.ones(col.distribution_size, dtype=bool))
@@ -163,7 +159,7 @@ class NeuroCardUnlearning(NeuroCard):
         self.fixed_ordering = self.MakeOrdering(table)
 
         model = self.MakeModel(self.table,
-                               self.train_data,
+                               self.full_data,
                                table_primary_index=table_primary_index)
 
         # NOTE: ReportModel()'s returned value is the true model size in
@@ -184,7 +180,7 @@ class NeuroCardUnlearning(NeuroCard):
         if self.checkpoint_to_load:
             self.LoadCheckpoint()
 
-        if self.ul_method == 'restructure':
+        if self.restructure:
             restructure(model, self.factorized_columns_bool)
             model = model.to(train_utils.get_device())
 
@@ -263,33 +259,7 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
 
-    def MakeSamplerDatasetLoaderRetain(self, loaded_tables):
-        join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
-        join_iter_retain_dataset = RemainFactorizedSamplerIterDataset(
-            loaded_tables,
-            join_spec,
-            sample_batch_size=self.sampler_batch_size,
-            disambiguate_column_names=True,
-            # Only initialize the sampler if training.
-            initialize_sampler=True,
-            save_samples=self._save_samples,
-            load_samples=self._load_samples)
-        table = common.ConcatTables(loaded_tables,
-                                    self.join_keys,
-                                    sample_from_join_dataset=join_iter_retain_dataset)
-
-        if self.factorize:
-            join_iter_retain_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
-                join_iter_retain_dataset,
-                base_table=table,
-                factorize_blacklist=self.dmol_cols if self.num_dmol else
-                self.factorize_blacklist if self.factorize_blacklist else [],
-                word_size_bits=self.word_size_bits,
-                factorize_fanouts=self.factorize_fanouts)
-
-        return join_iter_retain_dataset
-
-    def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables, full_data):
+    def MakeSamplerDatasetLoaderFilter(self, loaded_tables, deleted_tables, full_data, restructure=True):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
         join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
@@ -318,7 +288,7 @@ class NeuroCardUnlearning(NeuroCard):
             load_samples=self._load_samples)
 
         # @ fanout列inject
-        if self.ul_method != 'retrain':
+        if not restructure:
             join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
                 if ft_columns_type == common.TYPE_FANOUT:
@@ -349,66 +319,6 @@ class NeuroCardUnlearning(NeuroCard):
                 factorize_fanouts=self.factorize_fanouts)
 
         return join_spec, join_iter_remain_dataset, join_iter_deleted_dataset, table
-
-    def evaluate(self, num_queries, done, estimators=None):
-        model = self.model
-        if isinstance(model, utils.DataParallelPassthrough):
-            model = model.module
-        model.eval()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-            torch.cuda.synchronize()
-
-        results = {}
-        if num_queries:
-            if estimators is None:
-                train_data = self.train_data if self.factorize else self.table
-                if hasattr(self, 'join_iter_dataset_retain'):
-                    train_data = self.join_iter_dataset_retain
-                estimators = self.MakeProgressiveSamplers(
-                    model,
-                    train_data,
-                    do_fanout_scaling=(self.dataset == 'imdb'))
-
-            assert self.loaded_queries is not None
-            num_queries = min(len(self.loaded_queries), num_queries)
-            for i in range(num_queries):
-                print('Query {}:'.format(i), end=' ')
-                query = self.loaded_queries[i]
-                self.Query(estimators,
-                           oracle_card=None if self.oracle_cards is None else
-                           self.oracle_cards[i],
-                           query=query,
-                           table=self.table,
-                           oracle_est=self.oracle)
-                if i % 100 == 0:
-                    for est in estimators:
-                        est.report()
-
-            for est in estimators:
-                results['errors'] = [float(item) for item in est.errs]
-                results[str(est) + '_max'] = np.max(est.errs)
-                results[str(est) + '_p99'] = np.quantile(est.errs, 0.99)
-                results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
-                results[str(est) + '_median'] = np.median(est.errs)
-                est.report()
-
-                df = pd.DataFrame({
-                    'dur_ms': pd.Series(est.query_dur_ms),
-                    'errs': pd.Series(est.errs),
-                    'true_cards': pd.Series(est.true_cards),
-                    'est_cards': pd.Series(est.est_cards)
-                })
-                # series = pd.Series(est.query_dur_ms)
-                print(df.describe())
-                ul_method_part = f"_{self.ul_method}" if hasattr(
-                    self, 'ul_method') and self.ul_method else ""
-                csv_file = f'{str(est)}{ul_method_part}.csv'
-                csv_path = os.path.join(
-                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
-                df.to_csv(csv_path, index=False)
-
-        return results
     
     def step(self):
         print('NeuroCard training...')
@@ -494,25 +404,6 @@ class NeuroCardUnlearning(NeuroCard):
                 else:
                     global_prune(self.model, self.train_data, self.rate, self.prune_method)
                     check_sparsity(self.model)
-                mean_epoch_train_loss = run_epoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'restructure':
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
