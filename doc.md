@@ -2,54 +2,54 @@
 
 ## 数据结构
 
-对项目的部分数据结构进行mark
+对项目的部分数据结构进行 mark
 
 JoinSpec
 
 ```
 JoinSpec(
-    join_tables=['cast_info', 'movie_companies', 'movie_info', 'movie_keyword', 'title', 'movie_info_idx'], 
+    join_tables=['cast_info', 'movie_companies', 'movie_info', 'movie_keyword', 'title', 'movie_info_idx'],
     join_keys={
-      'cast_info': ['movie_id'], 
-      'movie_companies': ['movie_id'], 
-      'movie_info': ['movie_id'], 
-      'movie_keyword': ['movie_id'], 
-      'title': ['id'], 
+      'cast_info': ['movie_id'],
+      'movie_companies': ['movie_id'],
+      'movie_info': ['movie_id'],
+      'movie_keyword': ['movie_id'],
+      'title': ['id'],
       'movie_info_idx': ['movie_id']
-    }, 
-    join_clauses=['title.id=cast_info.movie_id', 'title.id=movie_companies.movie_id', 'title.id=movie_info.movie_id', 'title.id=movie_keyword.movie_id', 'title.id=movie_info_idx.movie_id'], 
-    join_graph=<networkx.classes.graph.Graph object at 0x7fb1672a3810>, 
-    join_tree=<networkx.classes.digraph.DiGraph object at 0x7fb161e8f910>, 
-    join_root='title', 
-    join_how='outer', 
+    },
+    join_clauses=['title.id=cast_info.movie_id', 'title.id=movie_companies.movie_id', 'title.id=movie_info.movie_id', 'title.id=movie_keyword.movie_id', 'title.id=movie_info_idx.movie_id'],
+    join_graph=<networkx.classes.graph.Graph object at 0x7fb1672a3810>,
+    join_tree=<networkx.classes.digraph.DiGraph object at 0x7fb161e8f910>,
+    join_root='title',
+    join_how='outer',
     join_name='job-light-a2be9f04'
 )
 ```
 
-UnpackQueries的返回对象的item
+UnpackQueries 的返回对象的 item
 
 ```
 (
-  ['movie_companies', 'title', 'movie_info_idx'], 
+  ['movie_companies', 'title', 'movie_info_idx'],
   defaultdict(<class 'set'>, {
-  'title': {'id'}, 
-  'movie_companies': {'movie_id'}, 
+  'title': {'id'},
+  'movie_companies': {'movie_id'},
   'movie_info_idx': {'movie_id'}
-  }), 
+  }),
   {
-    'movie_info_idx': 
+    'movie_info_idx':
     {
-      'cols': ['info_type_id'], 
-      'ops': ['='], 
+      'cols': ['info_type_id'],
+      'ops': ['='],
       'vals': ['112']
-    }, 
-    'movie_companies': 
+    },
+    'movie_companies':
     {
-      'cols': ['company_type_id'], 
-      'ops': ['='], 
+      'cols': ['company_type_id'],
+      'ops': ['='],
       'vals': ['2']
     }
-  }, 
+  },
   715
 )
 ```
@@ -200,4 +200,30 @@ unk_embeddings.19
 unk_embeddings.20
 direct_io_layer.weight
 direct_io_layer.bias
+```
+
+逆 KL 散度
+
+```python
+    def reverse_kl(self, logits, data):
+        """Calculates KL(q || p), where q is the model, p is the target distribution.
+        """
+        nll = torch.zeros(logits.size()[0], device=logits.device)
+        for i in range(self.nin):
+            logits_i = self.logits_for_col(i, logits)
+            Q = torch.bincount(data[:, i].to(torch.long), minlength=logits_i.size(1)).to(torch.float32)
+            # Q = (Q + 1e-8) / (Q.sum() + 1e-8 * len(Q))
+            # Q = torch.log(Q)
+            Q = Q.log_softmax(dim=-1)
+            Q = Q.unsqueeze(0).repeat(logits_i.size(0), 1)
+
+            P = F.softmax(logits_i, dim=-1)
+            P = P + 1e-8
+            P = P / P.sum(dim=-1, keepdim=True)
+            kl_loss = F.kl_div(Q, P, reduction='none').sum(-1)
+            # kl_loss 损失太大 1120.3453~2213.8188 需要调整
+            kl_loss = kl_loss.clamp(0, 10)
+            assert kl_loss.size() == nll.size()
+            nll += kl_loss
+        return nll
 ```
