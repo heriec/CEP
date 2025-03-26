@@ -790,8 +790,8 @@ class ProgressiveSampling(CardEst):
 
                 # @ 阈值处理
                 # probs_i = self.threshold_probs_i(probs_i)
-                if self.fcb is not None:
-                    probs_i = torch.tensor(self.fcb[natural_idx], device=self.device).float() * probs_i
+                # if self.fcb is not None:
+                #     probs_i = torch.tensor(self.fcb[natural_idx], device=self.device).float() * probs_i
 
                 valid_i = valid_i_list[i]
                 if valid_i is not None:
