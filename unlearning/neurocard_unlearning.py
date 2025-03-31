@@ -553,12 +553,12 @@ class NeuroCardUnlearning(NeuroCard):
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)
             wandb.save(PATH)
-            # 绘制eval_bits曲线
-            plt.plot(self.eval_bits)
-            plt.xlabel('epoch')
-            plt.ylabel('eval_bits')
-            plt.title('eval_bits')
-            plt.savefig(f'{tmp_checkpoint_dir}/eval_bits.png')
+        # 绘制eval_bits曲线
+        plt.plot(self.eval_bits)
+        plt.xlabel('epoch')
+        plt.ylabel('eval_bits')
+        plt.title('eval_bits')
+        plt.savefig(f'{tmp_checkpoint_dir}/eval_bits.png')
         return {'path': PATH}
 
     def save_result_json(self, returns, eval=False):
