@@ -12,14 +12,16 @@ from unlearning.TransTailor import filter_score
 def check_sparsity(model):
     sum_list = 0
     zero_sum = 0
-
+    mask_sum = 0
     for name, m in model.named_modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+            mask_sum = mask_sum + float(torch.sum(m.mask == 0))
             sum_list = sum_list + float(m.weight.nelement())
-            zero_sum = zero_sum + float(torch.sum(m.weight == 0))
+            zero_sum = zero_sum + float(torch.sum((m.mask * m.weight  == 0)))
 
     if zero_sum:
         remain_weight_ratie = 100 * (1 - zero_sum / sum_list)
+        print("* mask = ", 100 * mask_sum / sum_list, "%")
         print("* remain weight ratio = ", 100 * (1 - zero_sum / sum_list), "%")
     else:
         print("no weight for calculating sparsity")
@@ -37,7 +39,9 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     #     if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
     #         pd.DataFrame(m.weight.cpu().detach().numpy()).to_csv(
     #             f"{m}_0_weight_{i}.csv", index=False)
-
+    for m in model.modules():
+        if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+            prune.custom_from_mask(m, name="weight", mask=m.mask)
     if method == "sparsegpt":
         sparsegpt.opt_sequential(model, dataloader)
         return
