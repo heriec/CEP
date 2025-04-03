@@ -402,6 +402,7 @@ class NeuroCardUnlearning(NeuroCard):
                 if self.only_first_use and self.epoch != 0:
                     pass
                 else:
+                    check_sparsity(self.model)
                     global_prune(self.model, self.train_data, self.rate, self.prune_method)
                     check_sparsity(self.model)
                 mean_epoch_train_loss = run_epoch(
