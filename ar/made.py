@@ -1013,6 +1013,17 @@ class MADE(nn.Module):
             nll += loss
         return nll
 
+    def emo(self, logits, data):
+        true_distribution = torch.zeros_like(logits)
+        true_distribution.scatter_(1, data.unsqueeze(-1), 1)
+
+        # Compute cumulative sums for both distributions
+        # pred_cumsum = torch.cumsum(logits, dim=-1)
+        # true_cumsum = torch.cumsum(true_distribution, dim=-1)
+        # Compute absolute difference between cumulative sums
+        emd_loss = 1 - torch.nn.functional.cosine_similarity(logits, true_distribution, dim=-1)
+        return emd_loss
+
     def sample(self, num=1, device=None):
         assert self.natural_ordering
         with torch.no_grad():
