@@ -287,7 +287,8 @@ class NeuroCardUnlearning(NeuroCard):
             save_samples=self._save_samples,
             load_samples=self._load_samples)
 
-        # @ fanout列inject
+        # @ fanout列inject 把 full_data的set值注入
+        # 如果不需要 restructure 就需要之前的分布才能读取模型
         if not restructure:
             join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
