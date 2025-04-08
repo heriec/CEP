@@ -60,6 +60,9 @@ def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
         ret_keys = groupby_keys + [table_weight]
         ret = bct[ret_keys]
         dependency_jcts = ray.get(dependency_jcts)
+        join_how = join_spec.join_how
+        if table == join_spec.join_root and hasattr(join_spec, "root_join_how"):
+            join_how = join_spec.root_join_how
         for other, other_jct in zip(dependencies, dependency_jcts):
             join_keys = join_spec.join_graph[table][other]["join_keys"]
             table_key = f"{table}.{join_keys[table]}"
@@ -67,7 +70,7 @@ def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
             other_weight = f"{other}.weight"
             ret = ret.merge(
                 other_jct[[other_key, other_weight]],
-                how=join_spec.join_how,
+                how=join_how,
                 left_on=table_key,
                 right_on=other_key,
             )

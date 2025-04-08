@@ -1,5 +1,5 @@
 import torch
-
+import networkx as nx
 
 """Utility functions."""
 
@@ -44,3 +44,15 @@ def TotalGradNorm(parameters, norm_type=2):
         total_norm += param_norm.item()**norm_type
     total_norm = total_norm**(1. / norm_type)
     return total_norm
+
+def get_join_tree(g, root):
+    paths = nx.single_source_shortest_path(g, root)
+    dg = nx.DiGraph()
+    for path in paths.values():
+        prev = None
+        for t in path:
+            if prev is not None:
+                dg.add_edge(prev, t)
+            prev = t
+    assert set(g.nodes) == set(dg.nodes)
+    return dg

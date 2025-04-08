@@ -1,5 +1,6 @@
 """Registry of datasets and schemas."""
 import collections
+import copy
 import os
 import pickle
 from typing import List
@@ -272,6 +273,40 @@ def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_c
 
     return tables
 
+
+def LoadTableByFilters(tables, data_dir='./datasets/job/', filters={}, use_cols='simple'):
+    filters = {} if filters is None else filters
+    remain_tables = []
+    deleted_tables = []
+    full_tables = []
+    for i, table in enumerate(tables):
+        filepath = table + '.csv'
+        table_use_cols = get_use_cols(filepath, use_cols)
+        full_table = TryLoad(table, data_dir + filepath, use_cols=table_use_cols, type_casts={}, escapechar='\\')
+        full_tables.append(full_table)
+
+        filter = filters.get(table, None)
+        if filter is None:
+            remain_tables.append(copy.deepcopy(full_table))
+            deleted_tables.append(None)
+        else:
+            remain, deleted = filterTable(filter, table, data_dir, table_use_cols)
+            remain_tables.append(remain)
+            deleted_tables.append(deleted)
+    
+    # 需要重新组装deleted来供后续使用
+    DELETED = {}
+    for i in range(len(deleted_tables)):
+        if deleted_tables[i] is None:
+            continue
+        d = []
+        for j in range(i):
+            d.append(copy.deepcopy(full_tables[j]))
+        d.append(deleted_tables[i])
+        for j in range(i + 1, len(full_tables)):
+            d.append(copy.deepcopy(full_tables[j]))
+        DELETED[tables[i]] = d
+    return remain_tables, deleted_tables, full_tables, DELETED
 
 def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
