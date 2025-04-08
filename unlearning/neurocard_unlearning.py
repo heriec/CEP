@@ -23,7 +23,7 @@ from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, global_prune
-from unlearning.sampler import DeletedFactorizedSamplerIterDataset, RemainFactorizedSamplerIterDataset
+from unlearning.sampler import RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
 
 
