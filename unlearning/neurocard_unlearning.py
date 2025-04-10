@@ -26,6 +26,7 @@ from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, global_prune
 from unlearning.sampler import RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
+from utils.plt_img import plot_neuron_distribution, pplot
 
 
 class NeuroCardUnlearning(NeuroCard):
