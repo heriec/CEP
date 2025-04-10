@@ -183,69 +183,14 @@ class NeuroCardUnlearning(NeuroCard):
         if self.checkpoint_to_load:
             self.LoadCheckpoint()
 
-        if self.ul_method == 'ssd':
-            check_sparsity(self.model)
-            ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
-            check_sparsity(self.model)
-            pplot(self.model, plot_neuron_distribution)
-        if self.restructure:
-            restructure(model, self.factorized_columns_bool)
-            model = model.to(train_utils.get_device())
-
         if self.use_data_parallel:
             self.model = utils.DataParallelPassthrough(self.model)
 
         wandb.watch(model, log='all')
+        for p in model.parameters():
+            print('param:', p.shape, p)
 
-        if self.use_transformer:
-            opt = torch.optim.Adam(
-                list(model.parameters()),
-                self.start_lr,
-                # betas=(0.9, 0.98),  # B in Lingvo; in Trfmr paper.
-                betas=(0.9, 0.997),  # A in Lingvo.
-                eps=1e-9,
-            )
-        else:
-            if self.optimizer == 'adam':
-                opt = torch.optim.Adam(list(model.parameters()), self.start_lr)
-            else:
-                print('Using Adagrad')
-                opt = torch.optim.Adagrad(list(model.parameters()), self.start_lr)
-        print('Optimizer:', opt)
-        self.opt = opt
-
-        total_steps = self.epochs * self.max_steps
-        if self.lr_scheduler == 'CosineAnnealingLR':
-            # Starts decaying to 0 immediately.
-            self.lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-                opt, total_steps)
-        elif self.lr_scheduler == 'OneCycleLR':
-            # Warms up to max_lr, then decays to ~0.
-            self.lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
-                opt, max_lr=self.max_lr, total_steps=total_steps)
-        elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
-                'OneCycleLR-'):
-            warmup_percentage = float(self.lr_scheduler.split('-')[-1])
-            # Warms up to max_lr, then decays to ~0.
-            self.lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
-                opt,
-                max_lr=self.max_lr,
-                total_steps=total_steps,
-                pct_start=warmup_percentage)
-        elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
-                'wd_'):
-            # Warmups and decays.
-            splits = self.lr_scheduler.split('_')
-            assert len(splits) == 3, splits
-            lr, warmup_fraction = float(splits[1]), float(splits[2])
-            self.custom_lr_lambda = train_utils.get_cosine_learning_rate_fn(
-                total_steps,
-                learning_rate=lr,
-                min_learning_rate_mult=1e-5,
-                constant_fraction=0.,
-                warmup_fraction=warmup_fraction)
-        else:
-            assert self.lr_scheduler is None, self.lr_scheduler
+        self.MakeOptimizer(model)
 
         self.tbx_logger = tune_logger.TBXLogger(self.config, self.logdir)
 
@@ -266,6 +211,57 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
+
+    def MakeOptimizer(self, model):
+        if self.use_transformer:
+            opt = torch.optim.Adam(
+                list(model.parameters()),
+                self.start_lr,
+                # betas=(0.9, 0.98),  # B in Lingvo; in Trfmr paper.
+                betas=(0.9, 0.997),  # A in Lingvo.
+                eps=1e-9,
+            )
+        else:
+            if self.optimizer == 'adam':
+                opt = torch.optim.Adam(list(model.parameters()), self.start_lr)
+            else:
+                print('Using Adagrad')
+                opt = torch.optim.Adagrad(list(model.parameters()), self.start_lr)
+        print('Optimizer:', opt)
+        self.opt = opt
+
+        total_steps = self.epochs * self.max_steps
+        if self.lr_scheduler == 'CosineAnnealingLR':
+            # Starts decaying to 0 immediately.
+            self.lr_s = torch.optim.lr_scheduler.CosineAnnealingLR(
+                opt, total_steps)
+        elif self.lr_scheduler == 'OneCycleLR':
+            # Warms up to max_lr, then decays to ~0.
+            self.lr_s = torch.optim.lr_scheduler.OneCycleLR(
+                opt, max_lr=self.max_lr, total_steps=total_steps)
+        elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
+                'OneCycleLR-'):
+            warmup_percentage = float(self.lr_scheduler.split('-')[-1])
+            # Warms up to max_lr, then decays to ~0.
+            self.lr_s = torch.optim.lr_scheduler.OneCycleLR(
+                opt,
+                max_lr=self.max_lr,
+                total_steps=total_steps,
+                pct_start=warmup_percentage)
+        elif self.lr_scheduler is not None and self.lr_scheduler.startswith(
+                'wd_'):
+            # Warmups and decays.
+            splits = self.lr_scheduler.split('_')
+            assert len(splits) == 3, splits
+            lr, warmup_fraction = float(splits[1]), float(splits[2])
+            self.custom_lr_lambda = train_utils.get_cosine_learning_rate_fn(
+                total_steps,
+                learning_rate=lr,
+                min_learning_rate_mult=1e-5,
+                constant_fraction=0.,
+                warmup_fraction=warmup_fraction)
+        else:
+            assert self.lr_scheduler is None, self.lr_scheduler
 
     def MakeSamplerDatasetLoaderFilter(self, remain_tables, DELETED, full_data, restructure=True):
         assert self.sampler in ['fair_sampler',
@@ -361,6 +357,24 @@ class NeuroCardUnlearning(NeuroCard):
         train_data = self.train_data
         if hasattr(self, 'join_iter_dataset_retain'):
             train_data = self.join_iter_dataset_retain
+        
+        # 处理一些第一次迭代才需要的操作
+        if self.epoch == 0:
+            if self.ul_method == 'ssd':
+                check_sparsity(self.model)
+                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
+                check_sparsity(self.model)
+                pplot(self.model, plot_neuron_distribution)
+            elif self.ul_method == 'prune-synflow':
+                check_sparsity(self.model)
+                global_prune(self.model, self.train_data, self.rate, self.prune_method)
+                check_sparsity(self.model)
+                # pplot(self.model, plot_neuron_distribution)
+            if self.restructure:
+                restructure(self.model, self.factorized_columns_bool)
+                self.model = self.model.to(train_utils.get_device())
+                # self.MakeOptimizer(self.model)
+        # iter opration
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             if self.ul_method in ['fine-tune', 'retrain']:
@@ -379,7 +393,7 @@ class NeuroCardUnlearning(NeuroCard):
                     loader=self.loader,
                     constant_lr=self.constant_lr,
                     summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
+                    lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
             elif self.ul_method == 'negatgrad':
@@ -400,7 +414,7 @@ class NeuroCardUnlearning(NeuroCard):
                     loader=self.loader,
                     constant_lr=self.constant_lr,
                     summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
+                    lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing,
                     alpha=self.alpha)
@@ -420,17 +434,10 @@ class NeuroCardUnlearning(NeuroCard):
                     loader=self.loader,
                     constant_lr=self.constant_lr,
                     summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
+                    lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
             elif self.ul_method == 'prune-synflow':
-                if self.only_first_use and self.epoch != 0:
-                    pass
-                else:
-                    check_sparsity(self.model)
-                    global_prune(self.model, self.train_data, self.rate, self.prune_method)
-                    check_sparsity(self.model)
-                    # pplot(self.model, plot_neuron_distribution)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
@@ -446,13 +453,10 @@ class NeuroCardUnlearning(NeuroCard):
                     loader=self.loader,
                     constant_lr=self.constant_lr,
                     summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
+                    lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
             elif self.ul_method == 'ssd':
-                # check_sparsity(self.model)
-                # ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
-                # check_sparsity(self.model)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
@@ -468,7 +472,7 @@ class NeuroCardUnlearning(NeuroCard):
                     loader=self.loader,
                     constant_lr=self.constant_lr,
                     summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_scheduler,
+                    lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
             else:
