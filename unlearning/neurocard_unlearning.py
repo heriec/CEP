@@ -188,8 +188,6 @@ class NeuroCardUnlearning(NeuroCard):
             self.model = utils.DataParallelPassthrough(self.model)
 
         wandb.watch(model, log='all')
-        for p in model.parameters():
-            print('param:', p.shape, p)
 
         self.MakeOptimizer(model)
 
