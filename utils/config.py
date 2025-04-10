@@ -33,7 +33,7 @@ def load_dataset_config(experiment_name):
 
 def load_unlearning_config(method, config):
     assert method in ['baseline', 'retrain', 'negatgrad',
-                      'fine-tune', 'projected-gradient', 'prune-synflow']
+                      'fine-tune', 'projected-gradient', 'prune-synflow', 'ssd']
     return load_config(f'unlearning/{method}', config)
 
 

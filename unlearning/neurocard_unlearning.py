@@ -19,6 +19,7 @@ from ar.sampler import factorized_sampler, fair_sampler
 from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
+from unlearning import ssd
 from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
@@ -91,12 +92,13 @@ class NeuroCardUnlearning(NeuroCard):
                         table_cols_domains.append((c.name, c.all_distinct_values))
                 # 由于删除数据会改变分布，所以需要注入之前的分布
                 if not self.restructure:
-                    remain.injectColumn(full_tables[-1])
+                    remain.injectColumn(full_tables[i])
                 if deleted_tables[i] != None:
-                    if not self.restructure:
-                        deleted_tables[i].injectColumn(full_tables[-1])
-                    else:
-                        deleted_tables[i].injectColumn(remain)
+                    # if not self.restructure:
+                    #     deleted_tables[i].injectColumn(full_tables[i])
+                    # else:
+                    #     deleted_tables[i].injectColumn(remain)
+                    deleted_tables[i].injectColumn(full_tables[i])
                 
             if len(self.join_tables) > 1:
                 _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(full_tables)
@@ -181,6 +183,11 @@ class NeuroCardUnlearning(NeuroCard):
         if self.checkpoint_to_load:
             self.LoadCheckpoint()
 
+        if self.ul_method == 'ssd':
+            check_sparsity(self.model)
+            ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
+            check_sparsity(self.model)
+            pplot(self.model, plot_neuron_distribution)
         if self.restructure:
             restructure(model, self.factorized_columns_bool)
             model = model.to(train_utils.get_device())
@@ -316,10 +323,11 @@ class NeuroCardUnlearning(NeuroCard):
                 save_samples=self._save_samples,
                 load_samples=self._load_samples)
             # 删除集都需要注入分布，但是要看是full还是remain的
-            if not restructure:
-                join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
-            else:
-                join_iter_dataset = join_iter_remain_dataset.join_iter_dataset if self.factorize else join_iter_remain_dataset
+            # if not restructure:
+            #     join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
+            # else:
+            #     join_iter_dataset = join_iter_remain_dataset.join_iter_dataset if self.factorize else join_iter_remain_dataset
+            join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
                 if ft_columns_type == common.TYPE_FANOUT:
                     vs = ft_columns.all_distinct_values
@@ -422,6 +430,29 @@ class NeuroCardUnlearning(NeuroCard):
                     check_sparsity(self.model)
                     global_prune(self.model, self.train_data, self.rate, self.prune_method)
                     check_sparsity(self.model)
+                    # pplot(self.model, plot_neuron_distribution)
+                mean_epoch_train_loss = run_epoch(
+                    'train',
+                    self.model,
+                    self.opt,
+                    train_data,
+                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    batch_size=self.bs,
+                    epoch_num=self.epoch,
+                    epochs=self.epochs,
+                    log_every=100,
+                    table_bits=self.table_bits,
+                    warmups=self.warmups,
+                    loader=self.loader,
+                    constant_lr=self.constant_lr,
+                    summary_writer=self.tbx_logger._file_writer,
+                    lr_scheduler=self.lr_scheduler,
+                    custom_lr_lambda=self.custom_lr_lambda,
+                    label_smoothing=self.label_smoothing)
+            elif self.ul_method == 'ssd':
+                # check_sparsity(self.model)
+                # ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
+                # check_sparsity(self.model)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
