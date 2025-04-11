@@ -1044,6 +1044,7 @@ class NeuroCard(tune.Trainable):
             for est in estimators:
                 results['errors'] = [float(item) for item in est.errs]
                 results[str(est) + '_max'] = np.max(est.errs)
+                results[str(est) + '_p75'] = np.quantile(est.errs, 0.75)
                 results[str(est) + '_p99'] = np.quantile(est.errs, 0.99)
                 results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
                 results[str(est) + '_median'] = np.median(est.errs)
