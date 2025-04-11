@@ -372,7 +372,7 @@ class NeuroCardUnlearning(NeuroCard):
             if self.restructure:
                 restructure(self.model, self.factorized_columns_bool)
                 self.model = self.model.to(train_utils.get_device())
-                # self.MakeOptimizer(self.model)
+                self.MakeOptimizer(self.model)
         # iter opration
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):

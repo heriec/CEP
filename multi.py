@@ -37,7 +37,7 @@ def export_json(folder_path):
 
         with open(file, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            if model_name == 'baseline':
+            if model_name == 'stale':
                 errors = data['0']['errors']
                 for i in range(1, 6):
                     result[f'{i}'][model_name] = errors
@@ -65,7 +65,7 @@ def draw_box_plot(data):
 
     # 绘制分组箱线图
     plt.figure(figsize=(40, 6), constrained_layout=True)
-    order = ['baseline', 'retrain', 'fine-tune', 'negatgrad', 'projected-gradient', 'prune-synflow']
+    order = ['stale', 'retrain', 'fine-tune', 'negatgrad', 'projected-gradient', 'prune-synflow']
     sns.boxplot(x='epoch', y='q-rror', hue='model', data=df, hue_order=None)
 
     plt.ylim(0.5, 14)
