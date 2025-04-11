@@ -4,5 +4,5 @@
     "init_full_data_sampler": false,
     "init_remain_data_sampler": true,
     "init_deleted_data_sampler": false,
-    "restructure": false
+    "restructure": true
 }
