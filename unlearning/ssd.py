@@ -25,24 +25,11 @@ def calc_importance(model, deleted_dataset, score_dict):
 
     loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
     for idx, xb in enumerate(loader):
-        if isinstance(xb, list):
-            # This happens if using data.TensorDataset.
-            assert len(xb) == 1, xb
-            xb = xb[0]
         xb = xb.float().to(train_utils.get_device(), non_blocking=True)
-        xbhat = None
-        model_logits = []
         if hasattr(model, 'update_masks'):
-            # We want to update_masks even for first ever batch.
             model.update_masks()
         model.zero_grad()
-
-        model_out = model(xb)
-        model_logits.append(model_out)
-        if xbhat is None:
-            xbhat = torch.zeros_like(model_out)
-        xbhat += model_out
-
+        xbhat = model(xb)
         loss = model.nll(xbhat, xb).mean()
         loss.backward()
 
@@ -52,7 +39,7 @@ def calc_importance(model, deleted_dataset, score_dict):
         for m in model.modules():
             if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
                 grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
-                score_dict[(m, "weight")] += (grad.clone()).abs()
+                score_dict[(m, "weight")] += (grad.clone()).pow(2)
     model.zero_grad()
     return score_dict
 
