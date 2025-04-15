@@ -86,42 +86,34 @@ class NeuroCardUnlearning(NeuroCard):
             print('Loading...')
             remain_tables, deleted_tables, full_tables, DELETED = datasets.LoadTableByFilters(
                 self.join_tables, data_dir=self.data_dir, filters=self.filters, use_cols=self.use_cols)
+            _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(full_tables)
+            full_join_iter_dataset = self.full_data.join_iter_dataset if self.factorize else self.full_data
+            
+            full_data_col_pos = 0
             for i, (t, remain) in enumerate(zip(self.join_tables, remain_tables)):
                 # 拿到新的dv值
-                for c in remain.columns:
+                for c, f_c in zip(remain.columns, full_tables[i].columns):
                     if c.name not in self.join_keys[t]:
-                        table_cols_domains.append((c.name, c.all_distinct_values))
-                # 由于删除数据会改变分布，所以需要注入之前的分布
-                if not self.restructure:
-                    remain.injectColumn(full_tables[i])
-                if deleted_tables[i] != None:
-                    # if not self.restructure:
-                    #     deleted_tables[i].injectColumn(full_tables[i])
-                    # else:
-                    #     deleted_tables[i].injectColumn(remain)
-                    deleted_tables[i].injectColumn(full_tables[i])
-                
+                        full_col = full_join_iter_dataset.combined_columns[full_data_col_pos]
+                        full_col_type  = full_join_iter_dataset.combined_columns_types[full_data_col_pos]
+                        if full_col_type == common.TYPE_NORMAL_ATTR:
+                            table_cols_domains.append((c.name, c.all_distinct_values, full_col.all_distinct_values))
+                        full_data_col_pos += 1
+                # # 由于删除数据会改变分布，所以需要注入之前的分布
+                # remain.injectColumn(full_tables[i])
+                # if deleted_tables[i] != None:
+                #     deleted_tables[i].injectColumn(full_tables[i])
+
+            # fanout 和 indicator
+            for i in range(full_data_col_pos, len(full_join_iter_dataset.combined_columns)):
+                table_cols_domains.append((full_join_iter_dataset.combined_columns[i].name, None, full_join_iter_dataset.combined_columns[i].all_distinct_values))
+                 
+            self.table_cols_domains = table_cols_domains
             if len(self.join_tables) > 1:
-                _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(full_tables)
 
                 join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
-                    remain_tables, DELETED, self.full_data, restructure=self.restructure)
-                # factorized_columns = join_iter_remain_dataset.columns_in_join()
-                # for c in factorized_columns:
-                #     print('Factorized column:', c.name, c.all_distinct_values)
-                factorized_columns_bool = []
-                for i, col in enumerate(self.full_data.join_iter_dataset.columns_in_join()):
-                    if col in self.full_data.fact_col_mapping:
-                        for fact_col in self.full_data.fact_col_mapping[col]:
-                            factorized_columns_bool.append(np.ones(fact_col.distribution_size, dtype=bool))
-                    elif col.name.startswith('__'):
-                        factorized_columns_bool.append(np.ones(col.distribution_size, dtype=bool))
-                    else:
-                        name, dv = table_cols_domains[i]
-                        fcb = np.isin(col.all_distinct_values, dv)
-                        fcb[np.isnan(col.all_distinct_values)] = True
-                        factorized_columns_bool.append(fcb)
-                self.factorized_columns_bool = factorized_columns_bool
+                remain_tables, DELETED, self.full_data)
+                self.remain_tables = remain_tables
                 self.join_spec = join_spec
                 self.train_data = join_iter_remain_dataset
                 self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
@@ -262,7 +254,7 @@ class NeuroCardUnlearning(NeuroCard):
         else:
             assert self.lr_scheduler is None, self.lr_scheduler
 
-    def MakeSamplerDatasetLoaderFilter(self, remain_tables, DELETED, full_data, restructure=True):
+    def MakeSamplerDatasetLoaderFilter(self, remain_tables, DELETED, full_data):
         assert self.sampler in ['fair_sampler',
                                 'factorized_sampler'], self.sampler
         join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
@@ -282,13 +274,11 @@ class NeuroCardUnlearning(NeuroCard):
 
         # @ fanout列inject 把 full_data的set值注入
         # 如果不需要 restructure 就需要之前的分布才能读取模型
-        if not restructure:
-            join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
-            for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
-                if ft_columns_type == common.TYPE_FANOUT:
-                    vs = ft_columns.all_distinct_values
-                    join_iter_remain_dataset.combined_columns[i].InjectDistribution(
-                        vs)
+        join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
+        for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
+            vs = ft_columns.all_distinct_values
+            join_iter_remain_dataset.combined_columns[i].InjectDistribution(
+                vs)
 
         table = common.ConcatTables(remain_tables,
                                     self.join_keys,
@@ -317,17 +307,12 @@ class NeuroCardUnlearning(NeuroCard):
                 initialize_sampler=self.init_deleted_data_sampler,
                 save_samples=self._save_samples,
                 load_samples=self._load_samples)
-            # 删除集都需要注入分布，但是要看是full还是remain的
-            # if not restructure:
-            #     join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
-            # else:
-            #     join_iter_dataset = join_iter_remain_dataset.join_iter_dataset if self.factorize else join_iter_remain_dataset
+            # 删除集都需要注入full分布
             join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
-                if ft_columns_type == common.TYPE_FANOUT:
-                    vs = ft_columns.all_distinct_values
-                    join_iter_deleted_dataset.combined_columns[i].InjectDistribution(
-                        vs)
+                vs = ft_columns.all_distinct_values
+                join_iter_deleted_dataset.combined_columns[i].InjectDistribution(
+                    vs)
             if self.factorize:
                 join_iter_deleted_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
                     join_iter_deleted_dataset,
@@ -353,9 +338,6 @@ class NeuroCardUnlearning(NeuroCard):
                 'done': True,
                 'results': results,
             }
-        train_data = self.train_data
-        if hasattr(self, 'join_iter_dataset_retain'):
-            train_data = self.join_iter_dataset_retain
         
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
@@ -370,7 +352,7 @@ class NeuroCardUnlearning(NeuroCard):
                 check_sparsity(self.model)
                 # pplot(self.model, plot_neuron_distribution)
             if self.restructure:
-                restructure(self.model, self.factorized_columns_bool)
+                self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size)
                 self.model = self.model.to(train_utils.get_device())
                 self.MakeOptimizer(self.model)
         # iter opration
@@ -401,7 +383,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
-                    remain_data=train_data,
+                    remain_data=self.train_data,
                     deleted_data=self.deleted_data,
                     val_data=self.train_data,
                     batch_size=self.bs,
@@ -441,7 +423,7 @@ class NeuroCardUnlearning(NeuroCard):
                     'train',
                     self.model,
                     self.opt,
-                    train_data,
+                    self.train_data,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
@@ -460,7 +442,7 @@ class NeuroCardUnlearning(NeuroCard):
                     'train',
                     self.model,
                     self.opt,
-                    train_data,
+                    self.train_data,
                     upto=self.max_steps if self.dataset == 'imdb' else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
@@ -503,8 +485,8 @@ class NeuroCardUnlearning(NeuroCard):
                     'test',
                     self.model,
                     opt=None,
-                    train_data=train_data,
-                    val_data=train_data,
+                    train_data=self.train_data,
+                    val_data=self.train_data,
                     batch_size=1024,
                     upto=None if self.dataset != 'imdb' else 20,
                     log_every=200,
@@ -536,8 +518,7 @@ class NeuroCardUnlearning(NeuroCard):
                         device=train_utils.get_device(),
                         shortcircuit=dropout,
                         cardinality=self.cardinality,
-                        do_fanout_scaling=do_fanout_scaling,
-                        fcb=self.factorized_columns_bool))
+                        do_fanout_scaling=do_fanout_scaling))
             else:
                 estimators.append(
                     estimators_lib.ProgressiveSampling(
