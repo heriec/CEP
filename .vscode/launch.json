@@ -7,7 +7,7 @@
         {
             "cwd": "${workspaceFolder}",
             "name": "job-light",
-            "type": "python",
+            "type": "debugpy",
            "request": "launch",
             "program": "debug.py"
         }
