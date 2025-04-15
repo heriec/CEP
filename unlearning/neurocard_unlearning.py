@@ -110,14 +110,18 @@ class NeuroCardUnlearning(NeuroCard):
                  
             self.table_cols_domains = table_cols_domains
             if len(self.join_tables) > 1:
+                if self.ul_method == 'retrain':
+                    join_spec, self.full_data, table = self.MakeRetrainDataset(remain_tables)
+                    self.train_data = self.full_data
+                else:
+                    join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
+                    remain_tables, DELETED, self.full_data)
+                    self.remain_tables = remain_tables
+                    
+                    self.train_data = join_iter_remain_dataset
+                    self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
 
-                join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
-                remain_tables, DELETED, self.full_data)
-                self.remain_tables = remain_tables
                 self.join_spec = join_spec
-                self.train_data = join_iter_remain_dataset
-                self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
-
                 # table_primary_index = [t.name for t in loaded_tables
                 #                        ].index('title')
 
@@ -325,6 +329,39 @@ class NeuroCardUnlearning(NeuroCard):
 
         return join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table
     
+
+    def MakeRetrainDataset(self, remain_tables):
+        assert self.sampler in ['fair_sampler',
+                                'factorized_sampler'], self.sampler
+        join_spec = join_utils.get_unlearning_join_spec(self.__dict__)
+        if self.sampler == 'fair_sampler':
+            klass = fair_sampler.FairSamplerIterDataset
+        else:
+            klass_remain = RemainFactorizedSamplerIterDataset
+        join_iter_remain_dataset = klass_remain(
+            remain_tables,
+            copy.deepcopy(join_spec),
+            sample_batch_size=self.sampler_batch_size,
+            disambiguate_column_names=True,
+            initialize_sampler=self.init_remain_data_sampler,
+            save_samples=self._save_samples,
+            load_samples=self._load_samples)
+
+        table = common.ConcatTables(remain_tables,
+                                    self.join_keys,
+                                    sample_from_join_dataset=join_iter_remain_dataset)
+
+        if self.factorize:
+            join_iter_remain_dataset = factorized_sampler.FactorizedSampleFromJoinIterDataset(
+                join_iter_remain_dataset,
+                base_table=table,
+                factorize_blacklist=self.dmol_cols if self.num_dmol else
+                self.factorize_blacklist if self.factorize_blacklist else [],
+                word_size_bits=self.word_size_bits,
+                factorize_fanouts=self.factorize_fanouts)
+        
+        return join_spec, join_iter_remain_dataset, table
+
     def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load:
