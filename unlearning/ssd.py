@@ -57,7 +57,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     return deleted_score_dict, remain_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, alpha=1):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, alpha=1, iter=True):
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             prune.custom_from_mask(m, name="weight", mask=m.mask)
@@ -66,16 +66,18 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, al
     per_ratio = ratio / prune_number
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
-        deleted_score_dict = {}
-        remain_score_dict = {}
-        for m in model.modules():
-            if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
-                deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
-                remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
-        deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict)
-
-        # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
-        ssd_prune(remain_score_dict, deleted_score_dict, per_ratio)
+        if iter:
+            iter_prune(model, remain_dataset, deleted_dataset, per_ratio)
+        else:
+            deleted_score_dict = {}
+            remain_score_dict = {}
+            for m in model.modules():
+                if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+                    deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+                    remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+            deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict)
+            # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
+            ssd_prune(remain_score_dict, deleted_score_dict, per_ratio)
 
 
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio):
@@ -106,3 +108,75 @@ def ssd(remain_score_dict, deleted_score_dict, lambd=1, alpha=1):
 
         # Apply β scaling only where the mask is true
         k[0].weight.data[mask] *= beta[mask]
+
+
+def iter_prune(model,remain_dataset, deleted_dataset, ratio):
+    @torch.no_grad()
+    def linearize(model):
+        signs = {}
+        for name, param in model.state_dict().items():
+            signs[name] = torch.sign(param)
+        return signs
+
+    @torch.no_grad()
+    def nonlinearize(model, signs):
+        for name, param in model.state_dict().items():
+            param.mul_(signs[name])
+
+    
+    torch.set_grad_enabled(True)
+    remain_score_dict, deleted_score_dict = {}, {}
+    model.train()
+    opt = torch.optim.Adam(model.parameters(), lr=0.001)
+
+    iteration_number = 100
+    each_ratio = 1 - (1 - ratio) ** (1 / iteration_number)
+    remain_dataset_loader = torch.utils.data.DataLoader(remain_dataset, batch_size=100)
+    loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
+    for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):
+        signs = linearize(model)
+        rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
+        if hasattr(model, 'update_masks'):
+            model.update_masks()
+        model.zero_grad()
+        rxbhat = model(rxb)
+        loss = model.nll(rxbhat, rxb).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+        for m in model.modules():
+            if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+                remain_score_dict[(m, "weight")] = (grad.clone()).pow(2)
+
+        dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
+        if hasattr(model, 'update_masks'):
+            model.update_masks()
+        model.zero_grad()
+        dxbhat = model(dxb)
+        loss = model.nll(dxbhat, dxb).mean()
+        loss.backward()
+
+        for m in model.modules():
+            if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+                deleted_score_dict[(m, "weight")] = (grad.clone()).pow(2)
+
+        score_dict = {}
+        for k in deleted_score_dict.keys():
+            score_dict[k] = deleted_score_dict[k] / remain_score_dict[k]
+        nonlinearize(model, signs)
+        prune.global_unstructured(
+            parameters=score_dict.keys(),
+            pruning_method=LargeWeightUnstructured,
+            amount=each_ratio,
+            importance_scores=score_dict,
+        )
+
+
+
+        if idx > iteration_number:
+            break
+    
+    
