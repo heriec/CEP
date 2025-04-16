@@ -57,7 +57,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     return deleted_score_dict, remain_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, alpha=1, iter=True):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, alpha=1, iter=False):
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             prune.custom_from_mask(m, name="weight", mask=m.mask)
@@ -77,13 +77,16 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, al
                     remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
             deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict)
             # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
-            ssd_prune(remain_score_dict, deleted_score_dict, per_ratio)
+            ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
 
 
-def ssd_prune(remain_score_dict, deleted_score_dict, ratio):
+def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
     for k in deleted_score_dict.keys():
-        score_dict[k] = deleted_score_dict[k] / remain_score_dict[k]
+        if only_deleted:
+            score_dict[k] = deleted_score_dict[k]
+        else:
+            score_dict[k] = deleted_score_dict[k] / remain_score_dict[k]
     prune.global_unstructured(
             parameters=score_dict.keys(),
             pruning_method=LargeWeightUnstructured,
@@ -100,7 +103,7 @@ def ssd(remain_score_dict, deleted_score_dict, lambd=1, alpha=1):
         Dr = remain_score_dict[k]     # importance from remain set
 
         beta = (lambd * Dr) / (Df + 1e-10)  # 放大比例
-        pd.DataFrame(beta.cpu().numpy()).to_csv(f'{k}_beta.csv', index=False)
+        # pd.DataFrame(beta.cpu().numpy()).to_csv(f'{k}_beta.csv', index=False)
         beta = torch.clamp(beta, max=1.0)   # β <= 1
 
         # mask: where Df > α * Dr
