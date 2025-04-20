@@ -1,7 +1,8 @@
 {
     "ul_method": "fine-tune",
     "epochs": 1,
-    "checkpoint_to_load": "./models/job-light-unlearning-a2be9f04-242c2616/fine-tune/imdb-3.8MB-model45.451-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-5epochs-5.12Mtups-seed0.pt",
+    "checkpoint_to_load": "./models/imdb-48.1MB-model50.710-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-40epochs-10.49Mtups-seed0.pt",
+    "factorize": false,
     "init_full_data_sampler": false,
     "init_remain_data_sampler": false,
     "init_deleted_data_sampler": false
