@@ -448,3 +448,53 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
             # This is a new batch. Need to factorize it.
             self.buffer = self._factorize_data(batch)
         return self.buffer[i]
+
+
+    def cal_distribution(self):
+        distribution = []
+        for i, col in enumerate(self.base_table_cols):
+            table_idx = self.join_iter_dataset.table_indexes[i]
+            da = self.join_iter_dataset.sampler.dt_actors[table_idx]
+            c_name = col.name.replace(':', '.') if self.join_iter_dataset.disambiguate_column_names else col.name
+            if col not in self.fact_col_mapping:
+                if col.name.startswith('__in'):
+                    distribution.append(np.array([0, 1]))
+                elif col.name.startswith('__fanout'):
+                    join_keys = da.join_keys
+                    # 判断__有没有两个
+                    if len(join_keys) == 1:
+                        key = join_keys[0]
+                    else:
+                        key = f'{da.table}.{col.name.split("__")[-1]}'
+                    groupby_ss = da.df.groupby(key).size()
+                    cnt = np.bincount(groupby_ss.reset_index(name='size')['size'], minlength=col.all_distinct_values[-1].astype(int))
+                    # nan值的处理
+                    cnt = np.insert(cnt, 0, da.df[key].isna().sum())
+                    distribution.append(cnt)
+                else:
+                    groupby_ss = da.df.groupby(c_name, sort=True).size().reset_index(name='size')
+                    target = np.zeros_like(col.all_distinct_values, dtype=int)
+                    target[np.isin(col.all_distinct_values, groupby_ss[c_name])] = groupby_ss['size'].values
+                    # nan值的处理
+                    target[0] = da.df[c_name].isna().sum()
+                    distribution.append(target)
+            else:
+                word_mask = self.word_size - 1
+                data = da.df
+                for fact_col in self.fact_col_mapping[col]:
+                    num_bits = fact_col.num_bits
+                    if num_bits < 0:
+                        fact_data = pd.DataFrame(data[c_name].values & (word_mask >> -num_bits), columns=[fact_col.name]).groupby(
+                            fact_col.name, sort=True).size().reset_index(name='size')
+                    else:
+                        fact_data = pd.DataFrame((data[c_name].values >> num_bits) & word_mask, columns=[fact_col.name]).groupby(
+                            fact_col.name, sort=True).size().reset_index(name='size')
+                    distribution.append(fact_data['size'].values)
+        return distribution
+    
+    
+    def save_distribution_to_file(self):
+        # 将self.distribution保存到文件中
+        file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
+        np.save(f'{CACHE_DIR}/{file_prefix}_fact_distribution_raw.npy', self.distribution)
+        self.save_distribution = False
