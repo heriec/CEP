@@ -972,7 +972,7 @@ class MADE(nn.Module):
             out.resize_(logits_for_var.size(0), t.size(1))
         return torch.matmul(logits_for_var, t, out=out)
 
-    def nll(self, logits, data, label_smoothing=0):
+    def nll(self, logits, data, label_smoothing=0, weights=None):
         """Calculates -log p(data), given logits (the conditionals).
 
         Args:
@@ -994,6 +994,8 @@ class MADE(nn.Module):
                     loss = F.cross_entropy(logits_i,
                                            data[:, i],
                                            reduction='none')  # [2048, 133] [2048]
+                    if weights is not None:
+                        loss = loss * weights[i]
                 else:
                     log_probs_i = logits_i.log_softmax(-1)
                     with torch.no_grad():

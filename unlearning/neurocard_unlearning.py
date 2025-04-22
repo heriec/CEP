@@ -378,7 +378,7 @@ class NeuroCardUnlearning(NeuroCard):
         
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
-            if self.ul_method == 'ssd':
+            if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity(self.model)
                 ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
                 check_sparsity(self.model)
@@ -389,7 +389,7 @@ class NeuroCardUnlearning(NeuroCard):
                 check_sparsity(self.model)
                 # pplot(self.model, plot_neuron_distribution)
             if self.restructure:
-                self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size)
+                self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size, factorize=self.factorize)
                 self.model = self.model.to(train_utils.get_device())
                 self.MakeOptimizer(self.model)
         # iter opration

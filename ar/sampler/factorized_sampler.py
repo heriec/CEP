@@ -4,6 +4,7 @@
 import collections
 
 import glog as log
+import networkx
 import numpy as np
 import pandas as pd
 
@@ -31,13 +32,13 @@ def get_fanout_columns(join_spec):
                                    "__fanout_{table}__{key}")
 
 
-def get_fanout_columns_impl(join_spec, single_key_fmt, multi_key_fmt):
+def get_fanout_columns_impl(join_spec, single_key_fmt, multi_key_fmt, hard_root='title'):
     ret = []
     for t in join_spec.join_tables:
         # TODO: support when join root needs to be downscaled.  E.g., Say the
         # tree looks like root -> A -> B. Now a query joins A join B. We still
         # want to downscale fanout introduced by root.
-        if t == join_spec.join_root:
+        if t == hard_root:
             continue
         keys = join_spec.join_keys[t]
         if len(keys) == 1:
@@ -161,12 +162,15 @@ def load_jct(table, join_name):
                            f"join count table of `{table}`")
 
 
-def _make_sampling_table_ordering(tables, root_name):
+def _make_sampling_table_ordering(join_tree, root_name):
     """
     Returns a list of table names with the join_root at the front.
     """
-    return [root_name
-            ] + [table.name for table in tables if table.name != root_name]
+    # @+++
+    edges = list(networkx.bfs_edges(join_tree, root_name))
+    nodes = [root_name] + [v for _, v in edges]
+    return nodes
+    # return [root_name] + [table.name for table in tables if table.name != root_name]
 
 
 class FactorizedSampler(object):
@@ -201,7 +205,7 @@ class FactorizedSampler(object):
             for table, jct in jcts.items()
         }
         self.sampling_tables_ordering = _make_sampling_table_ordering(
-            loaded_tables, join_spec.join_root)
+            join_spec.join_tree, join_spec.join_root)
         self.all_columns = None
         self.rename_dict = None
         self.jct_count_columns = get_jct_count_columns(self.join_spec)
@@ -217,10 +221,12 @@ class FactorizedSampler(object):
 
     def take_jct_sample(self):
         sample = None
+        # @+++
+        sample_size = self.sample_batch_size
+        if hasattr(self, 'distribution_sample') and self.distribution_sample is not None:
+            sample_size = self.distribution_sample
         for table in self.sampling_tables_ordering:
-            sample = self.jct_actors[table].take_sample(sample,
-                                                        self.sample_batch_size,
-                                                        self.rng)
+            sample = self.jct_actors[table].take_sample(sample, sample_size, self.rng)
         return sample
 
     def _construct_complete_sample(self, join_count_sample):
@@ -348,6 +354,9 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
         self.table_indexes = []  # Fact col index -> Table index.
         self.table_num_columns = [0] * len(
             self.join_iter_dataset.table_num_columns)
+        # @+++
+        self.distribution = []
+        self.save_distribution = True
         for i, col in enumerate(self.base_table_cols):
             dom = col.DistributionSize()
             if _should_not_factorize(col):
@@ -365,6 +374,9 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
                     self.table_num_columns[
                         self.join_iter_dataset.table_indexes[i]] += 1
                 print('col', i, col.name, 'not factorized')
+                # @+++
+                self.distribution.append(
+                    np.zeros(dom, dtype=np.int64))
             else:
                 domain_bits = num_bits = len(bin(dom)) - 2
                 word_mask = self.word_size - 1
@@ -408,6 +420,8 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
                         self.table_num_columns[
                             self.join_iter_dataset.table_indexes[i]] += 1
                     print('fact col', i, col.name, num_bits, fact_col_dv)
+                    # @+++
+                    self.distribution.append(np.zeros(dist_size, dtype=np.int64))
                     j += 1
                 print('orig', i, col.all_distinct_values)
         print('Factored table', cols)
@@ -449,6 +463,28 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
             self.buffer = self._factorize_data(batch)
         return self.buffer[i]
 
+    def sampler_distribution(self):
+        # for i in range(300):
+        self.join_iter_dataset.sampler.distribution_sample = 100000
+        self.join_iter_dataset._sample_batch()
+
+        data = self._factorize_data(self.join_iter_dataset.buffer)
+        for col in range(data.shape[1]):
+            column_values = data[:, col]
+            counts = np.bincount(column_values, minlength=len(self.distribution[col]))
+            self.distribution[col] += counts
+        self.join_iter_dataset.sampler.distribution_sample = None
+        self.save_distribution_to_file()
+
+    def get_distribution(self):
+         if not self.save_distribution:
+            return 
+        # self.buffer按照列的值存在self.distribution中
+         for col in range(self.buffer.shape[1]):
+            column_values = self.buffer[:, col]
+            counts = np.bincount(column_values, minlength=len(self.distribution[col]))
+        
+            self.distribution[col] += counts
 
     def cal_distribution(self):
         distribution = []

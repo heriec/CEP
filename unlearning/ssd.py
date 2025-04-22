@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import torch
 from torch.nn.utils import prune
@@ -20,25 +21,35 @@ class LargeWeightUnstructured(prune.BasePruningMethod):
         return mask
     
 def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict):
+    remain_dataset.sampler_distribution()
+    distribution = np.load("./cache/job-light-a2be9f04_fact_distribution_raw.npy", allow_pickle=True)
+    dis = []
+    for d in distribution:
+        d = d / np.sum(d)
+        d = torch.tensor(d).to(train_utils.get_device())
+        dis.append(d)
+
+    distribution = np.load("./cache/job-light-unlearning-a2be9f04-242c2616_fact_distribution_raw.npy", allow_pickle=True)
+    Qs = []
+    weights = []
+    for d in distribution:
+        d = d / np.sum(d)
+        d = torch.tensor(d).to(train_utils.get_device())
+        Qs.append(d)
+    
+    for i, q in enumerate(Qs):
+        w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
+        w *= dis[i] > 0
+        weights.append(w.sum())
+        # weights.append(1 + torch.nn.functional.softplus(w.sum()))
+    
+    print(weights)  
     torch.set_grad_enabled(True)
     model.train()
 
     remain_dataset_loader = torch.utils.data.DataLoader(remain_dataset, batch_size=100)
     loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
-    for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):
-        dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
-        if hasattr(model, 'update_masks'):
-            model.update_masks()
-        model.zero_grad()
-        dxbhat = model(dxb)
-        loss = model.nll(dxbhat, dxb).mean()
-        loss.backward()
-
-        for m in model.modules():
-            if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
-                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
-                deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
-
+    for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):    
         rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
         if hasattr(model, 'update_masks'):
             model.update_masks()
@@ -47,10 +58,32 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         loss = model.nll(rxbhat, rxb).mean()
         loss.backward()
 
+        # weights = []
+        # for i in range(model.nin):
+        #     Q = torch.bincount(rxb[:, i].to(torch.long), minlength=len(distribution[i])).to(torch.float32)
+        #     Q = Q / torch.sum(Q)
+        #     w = (torch.abs(dis[i] - Q) + 1e-10) / (Q + 1e-10)
+        #     w *= dis[i] > 0
+        #     weights.append(w.sum())
+
         for m in model.modules():
             if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
                 grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
                 remain_score_dict[(m, "weight")] += (grad.clone()).pow(2)
+
+        dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
+        if hasattr(model, 'update_masks'):
+            model.update_masks()
+        model.zero_grad()
+        dxbhat = model(dxb)
+        loss = model.nll(dxbhat, dxb, weights=weights).mean()
+        loss.backward()
+
+        for m in model.modules():
+            if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
+                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+                deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
+
 
         if idx > 500:
             break
@@ -79,22 +112,21 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, al
             # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
             ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
 
-
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
     for k in deleted_score_dict.keys():
         if only_deleted:
-            score_dict[k] = deleted_score_dict[k]
+            score_dict[k] = 1 / deleted_score_dict[k]
         else:
-            score_dict[k] = deleted_score_dict[k] / remain_score_dict[k]
+            score_dict[k] = remain_score_dict[k] / deleted_score_dict[k]
     prune.global_unstructured(
             parameters=score_dict.keys(),
-            pruning_method=LargeWeightUnstructured,
+            pruning_method=prune.L1Unstructured,
             amount=ratio,
             importance_scores=score_dict,
         )
 
-def ssd(remain_score_dict, deleted_score_dict, lambd=1, alpha=1):
+def ssd(remain_score_dict, deleted_score_dict, lambd=2, alpha=2):
     for k in deleted_score_dict.keys():
         deleted_score_dict[k] = deleted_score_dict[k] / 500
         remain_score_dict[k] = remain_score_dict[k] /500
@@ -102,9 +134,9 @@ def ssd(remain_score_dict, deleted_score_dict, lambd=1, alpha=1):
         Df = deleted_score_dict[k]    # importance from forget set
         Dr = remain_score_dict[k]     # importance from remain set
 
-        beta = (lambd * Dr) / (Df + 1e-10)  # 放大比例
+        beta = (lambd * Dr) / (Df + 1e-10)  # 缩小比例
         # pd.DataFrame(beta.cpu().numpy()).to_csv(f'{k}_beta.csv', index=False)
-        beta = torch.clamp(beta, max=1.0)   # β <= 1
+        beta = torch.clamp(beta, min=1.0)   # β <= 1
 
         # mask: where Df > α * Dr
         mask = Df > (alpha * Dr) # 比较比例

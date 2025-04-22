@@ -105,7 +105,7 @@ MADE(
     (14): Embedding(2, 32)
     (15): Embedding(2, 32)
     (16): Embedding(1743, 32)
-    (17): Embedding(45, 32)
+    (17): Embedding(96, 32)
     (18): Embedding(2939, 32)
     (19): Embedding(542, 32)
     (20): Embedding(6, 32)
