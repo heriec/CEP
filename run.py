@@ -5,6 +5,7 @@ import torch
 from ray import tune
 
 from ar import NeuroCard
+from nf.face import Face
 from utils import load_dataset_config, single_addition_config
 
 
@@ -29,6 +30,11 @@ if __name__ == '__main__':
         type=int,
         required=False,
         help='Number of GPUs per trial. No effect if no GPUs are available.')
+    
+    parser.add_argument('--model',
+                    default='neurocard',
+                    type=str,
+                    help='Model to use for training.')
 
     args = parser.parse_args()
     ray.init(ignore_reinit_error=True)
@@ -37,7 +43,7 @@ if __name__ == '__main__':
     num_cpus = args.cpus
 
     tune_config = {
-        'run': NeuroCard,
+        'run': NeuroCard if args.model == 'neurocard' else Face,
         'checkpoint_at_end': True,
         'checkpoint_freq': 1,
         'resources_per_trial': {
