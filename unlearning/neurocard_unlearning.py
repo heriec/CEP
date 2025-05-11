@@ -361,13 +361,76 @@ class NeuroCardUnlearning(NeuroCard):
                 factorize_fanouts=self.factorize_fanouts)
         
         return join_spec, join_iter_remain_dataset, table
+    
+    def evaluate(self, num_queries, estimators=None):
+        model = self.model
+        if isinstance(model, utils.DataParallelPassthrough):
+            model = model.module
+        model.eval()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.synchronize()
+
+        results = {}
+        if num_queries:
+            if estimators is None:
+                estimators = self.MakeProgressiveSamplers(
+                    model,
+                    self.train_data if self.factorize else self.table,
+                    do_fanout_scaling=(self.dataset == 'imdb'))
+
+            assert self.loaded_queries is not None
+            num_queries = min(len(self.loaded_queries), num_queries)
+            for i in range(num_queries):
+                print('Query {}:'.format(i), end=' ')
+                query = self.loaded_queries[i]
+                self.Query(estimators,
+                           oracle_card=None if self.unlearning_cards is None else
+                           self.unlearning_cards[i],
+                           query=query,
+                           table=self.table,
+                           oracle_est=self.oracle)
+                if i % 100 == 0:
+                    for est in estimators:
+                        est.report()
+
+            for est in estimators:
+                results['errors'] = [float(item) for item in est.errs]
+                results[str(est) + '_max'] = np.max(est.errs)
+                results[str(est) + '_p75'] = np.quantile(est.errs, 0.75)
+                results[str(est) + '_p99'] = np.quantile(est.errs, 0.99)
+                results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
+                results[str(est) + '_median'] = np.median(est.errs)
+                # @+++
+                # Cardinality Estimation Unlearning Influence Metric (CEUIM)
+                numerator = np.array(est.est_cards) - np.array(self.oracle_cards)
+                denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
+                mask = denominator != 0
+                results[str(est) + '_cumi'] = np.mean(numerator[mask] / denominator[mask])
+                est.report()
+
+                df = pd.DataFrame({
+                    'dur_ms': pd.Series(est.query_dur_ms),
+                    'errs': pd.Series(est.errs),
+                    'true_cards': pd.Series(est.true_cards),
+                    'est_cards': pd.Series(est.est_cards)
+                })
+                # series = pd.Series(est.query_dur_ms)
+                print(df.describe())
+                ul_method_part = f"_{self.ul_method}" if hasattr(
+                    self, 'ul_method') and self.ul_method else ""
+                csv_file = f'{str(est)}{ul_method_part}.csv'
+                csv_path = os.path.join(
+                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                df.to_csv(csv_path, index=False)
+
+        return results
 
     def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load:
             self.model.model_bits = 0
-            results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
-                                    done=True)
+            results = self.evaluate(self.num_eval_queries_at_checkpoint_load)
             self._maybe_check_asserts(results, returns=None)
             self.save_result_json(results, eval=hasattr(self, 'eval'))
             return {
