@@ -7,8 +7,8 @@ import torch
 import torch.utils
 import wandb
 
-from datasets import BJAQDataset
-from model import load_reained_model
+from nf.datasets import BJAQDataset
+from nf.model import load_reained_model
 
 if __name__ == '__main__':
     GPU_ID = 1

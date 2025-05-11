@@ -61,20 +61,8 @@ def create_transform(num_flow_steps, linear_transform_type, features, hidden_fea
     return transform
 
 
-def load_reained_model(dataset_name, num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound, flow_id=None):
+def load_reained_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound):
     distribution = distributions.StandardNormal((features,))
     transform = create_transform(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound)
     flow = flows.Flow(transform, distribution)
-
-    if flow_id is None:
-        return flow
-
-    path = os.path.join('./train/models/{}'.format(dataset_name),
-                        '{}-id{}-best-val.t'.format(dataset_name, flow_id))
-
-    flow.load_state_dict(torch.load(path))
-
-    n_params = utils.get_num_parameters(flow)
-    print('There are {} trainable parameters in this model.'.format(n_params))
-    print('Parameters total size is {} MB'.format(n_params * 4 / 1024 / 1024))
     return flow
