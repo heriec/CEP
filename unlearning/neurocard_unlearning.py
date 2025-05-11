@@ -579,16 +579,21 @@ class NeuroCardUnlearning(NeuroCard):
             else:
                 assert False, self.ul_method
             self.epoch += 1
+            r = self.evaluate(
+                max(self.num_eval_queries_at_end,
+                    self.num_eval_queries_per_iteration))
+            for k, v in r.items():
+                if k not in results or k == 'errors':
+                    results[k] = v
+                else:
+                    results[k] += v
+                    results[k] /= 2
         self.model.model_bits = mean_epoch_train_loss / np.log(2)
 
         if self.checkpoint_every_epoch:
             self._simple_save()
 
         done = self.epoch >= self.epochs
-        results = self.evaluate(
-            max(self.num_eval_queries_at_end,
-                self.num_eval_queries_per_iteration)
-            if done else self.num_eval_queries_per_iteration, done)
 
         returns = {
             'epochs': self.epoch,
