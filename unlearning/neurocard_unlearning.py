@@ -198,7 +198,7 @@ class NeuroCardUnlearning(NeuroCard):
                 self.queries_csv, self.join_spec)
             print('filter new queries from', self.queries_csv)
             queries_job_format = sql.JobToQuery(self.queries_csv)
-            self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
+            self.loaded_queries, self.oracle_cards, self.unlearning_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
 
         if config['__gpu'] == 0:
@@ -456,6 +456,7 @@ class NeuroCardUnlearning(NeuroCard):
                 self.model = self.model.to(train_utils.get_device())
                 self.MakeOptimizer(self.model)
         # iter opration
+        results = {}
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             if self.ul_method in ['fine-tune', 'retrain']:
@@ -622,7 +623,7 @@ class NeuroCardUnlearning(NeuroCard):
             print('Test bits:', returns['test_bits'])
 
         if done:
-            self._maybe_check_asserts(results, returns)
+            self._maybe_check_asserts(results, returns)        
         self.save_result_json(returns)
         return returns
 
