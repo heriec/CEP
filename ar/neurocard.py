@@ -420,7 +420,7 @@ class NeuroCard(tune.Trainable):
         run = wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
-            mode='offline',
+            mode='online',
             config=config,
             project=wandb_project)
         self.run = run
