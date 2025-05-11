@@ -621,7 +621,7 @@ class NeuroCardUnlearning(NeuroCard):
                 )) / np.log(2)
             self.model.model_bits = returns['test_bits']
             print('Test bits:', returns['test_bits'])
-
+        # pplot(self.model, plot_neuron_distribution)
         if done:
             self._maybe_check_asserts(results, returns)        
         self.save_result_json(returns)
