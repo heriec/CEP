@@ -84,9 +84,9 @@ def filteredWorkload(queries_csv, join_spec):
     with open(queries_csv) as f:
         for i, line in enumerate(f):
             line = line.strip()
-            cell = line.split('#')
-            cell[-1] = f'{filtered_cardinalities[i]}'
-            result_data.append('#'.join(cell))
+            # 后面直接拼接#
+            line = f'{line}#{filtered_cardinalities[i]}'
+            result_data.append(line)
             i += 1
 
     # 写入cache文件

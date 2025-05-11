@@ -83,8 +83,16 @@ def JobToQuery(csv_file, use_alias_keys=True):
                 next(reader), table_dict, use_alias_keys)
             predicate_dict = _get_predicate_dict(next(reader), table_dict)
             true_cardinality = int(next(reader)[0])
-            queries.append((list(table_dict.values()), join_dict,
-                            predicate_dict, true_cardinality))
+            # @+++
+            try:
+                unlearning_card = int(next(reader)[0])
+            except:
+                unlearning_card = None
+            if unlearning_card is not None:
+                res = (list(table_dict.values()), join_dict, predicate_dict, true_cardinality, unlearning_card)
+            else:
+                res = (list(table_dict.values()), join_dict, predicate_dict, true_cardinality)
+            queries.append(res)
 
         return queries
 
@@ -93,8 +101,14 @@ def UnpackQueries(concat_table, queries):
     """Converts custom query representation to (cols, ops, vals)."""
     converted = []
     true_cards = []
+    unlearning_cards = []
     for q in queries:
-        tables, join_dict, predicate_dict, true_cardinality = q
+        # @+++
+        if len(q) == 5:
+            tables, join_dict, predicate_dict, true_cardinality, unlearning_card = q
+            unlearning_cards.append(unlearning_card)
+        else:
+            tables, join_dict, predicate_dict, true_cardinality = q
         # All predicates in a query (an AND of these).
         query_cols, query_ops, query_vals = [], [], []
 
@@ -135,4 +149,7 @@ def UnpackQueries(concat_table, queries):
 
         converted.append((query_cols, query_ops, query_vals))
         true_cards.append(true_cardinality)
-    return converted, true_cards
+    # @+++
+    if len(unlearning_cards) == 0:
+        return converted, true_cards
+    return converted, true_cards, unlearning_cards
