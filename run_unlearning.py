@@ -23,6 +23,10 @@ if __name__ == '__main__':
     parser.add_argument('--eval',
                         action='store_true',
                         help='Whether to evaluate the model.')
+    parser.add_argument('--model',
+                        default='neurocard',
+                        action='model',
+                        help='Model to use for training.')
     # Resources per trial.
     parser.add_argument('--cpus',
                         default=6,

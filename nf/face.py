@@ -1,9 +1,11 @@
 """Tune-integrated training script for parallel experiments."""
 
 import collections
+from functools import partial
 import glob
 import json
 import os
+import pickle
 import pprint
 import time
 
@@ -15,12 +17,14 @@ from ray.tune import logger as tune_logger
 import torch
 from torch import nn
 from torch.utils import data
+import torchquad
 import wandb
 
 from ar import common, datasets, join_utils, made, sql, transformer, utils
 from ar import estimators as estimators_lib
 from ar.sampler import factorized_sampler, fair_sampler
 import ar.train_utils as train_utils
+from nf import dataUtils
 from nf.model import load_reained_model
 
 
@@ -206,6 +210,16 @@ class Face(tune.Trainable):
         if config['__gpu'] == 0:
             torch.set_num_threads(config['__cpu'])
 
+        # hard encoding
+        self.hidden_features = 64
+        self.num_flow_steps = 5
+        self.dropout_probability = 0
+        self.linear_transform_type='lu'
+        self.num_bins = 8
+        self.num_transform_blocks = 2
+        self.tail_bound = 3
+        self.use_batch_norm = False
+
         # W&B.
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
@@ -281,8 +295,9 @@ class Face(tune.Trainable):
         self.table_bits = 0
 
 
-        features = len(self.train_data.columns_in_join())
-        model = self.MakeModel(features)
+        self.features = len(self.train_data.columns_in_join())
+        model = self.MakeModel(self.num_flow_steps, self.linear_transform_type, self.features, self.hidden_features, self.num_transform_blocks,
+                            self.dropout_probability, self.use_batch_norm, self.num_bins, self.tail_bound)
 
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
@@ -425,54 +440,56 @@ class Face(tune.Trainable):
                                  pin_memory=True)
         return join_spec, join_iter_dataset, loader, table
 
-    def MakeModel(self, features):
-        hidden_features = 64
-        num_flow_steps = 5
-
-        dropout_probability = 0
-        linear_transform_type='lu'
-
-        num_bins = 8
-        num_transform_blocks = 2
-        tail_bound = 3
-        use_batch_norm = False
+    def MakeModel(self, num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
+                            dropout_probability, use_batch_norm, num_bins, tail_bound):
 
         flow = load_reained_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
                             dropout_probability, use_batch_norm, num_bins, tail_bound)
         flow = flow.to(train_utils.get_device())
         return flow
 
-    def MakeProgressiveSamplers(self,
-                                model,
-                                train_data,
-                                do_fanout_scaling=False):
-        estimators = []
-        dropout = self.dropout or self.per_row_dropout
-        for n in self.eval_psamples:
-            if self.factorize:
-                estimators.append(
-                    estimators_lib.FactorizedProgressiveSampling(
-                        model,
-                        train_data,
-                        n,
-                        self.join_spec,
-                        device=train_utils.get_device(),
-                        shortcircuit=dropout,
-                        cardinality=self.cardinality,
-                        do_fanout_scaling=do_fanout_scaling))
-            else:
-                estimators.append(
-                    estimators_lib.ProgressiveSampling(
-                        model,
-                        train_data,
-                        n,
-                        self.join_spec,
-                        device=train_utils.get_device(),
-                        shortcircuit=dropout,
-                        cardinality=self.cardinality,
-                        do_fanout_scaling=do_fanout_scaling))
-        return estimators
+    def MakeVEGAS(self, model):
+        dw = dataUtils.DataWrapper(data)
+        z = dw.getLegalRangeQuery([[], [], []])
+        full_integration_domain = torch.Tensor(z)
+        domain_starts = full_integration_domain[:, 0]
+        domain_sizes = full_integration_domain[:, 1] - domain_starts
+        v = os.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
+        if os.path.exists(v):
+            f = open(v, 'rb')
+            target_map = pickle.load(f)
+            f.close()
+            return target_map, domain_starts, domain_sizes
+        vegas = torchquad.VEGAS()
+        bigN = 1000000 * 40
 
+
+        def f_batch(inp, flow):
+            with torch.no_grad():
+                inp = inp.cuda()
+                st = time.time()
+                prob_list = flow.log_prob(inp)
+                prob_list = torch.exp(prob_list)
+                en = time.time()
+                return prob_list
+    
+        st = time.time()
+        result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
+                                 N=bigN,
+                                 integration_domain=full_integration_domain,
+                                 use_warmup=True,
+                                 use_grid_improve=True,
+                                 max_iterations=40)
+        en = time.time()
+        print("Took ", en-st)
+        print(result)
+
+        print('result is ', result)
+        target_map = vegas.map
+        f = open(os.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
+        pickle.dump(target_map, f)
+            return target_map, domain_starts, domain_sizes
+        
     def _simple_save(self):
         path = os.path.join(
             wandb.run.dir, 'model-{}-{}.h5'.format(self.epoch,
@@ -643,6 +660,12 @@ class Face(tune.Trainable):
             title='psample')
 
     def ErrorMetric(self, est_card, card):
+        if isinstance(est_card, torch.FloatTensor) or isinstance(est_card, torch.IntTensor):
+            est_card = est_card.cpu().detach().numpy()
+        if isinstance(est_card, torch.Tensor):
+            est_card = est_card.cpu().detach().numpy()
+        est_card = float(est_card)
+        card = float(card)
         if card == 0 and est_card != 0:
             return est_card
         if card != 0 and est_card == 0:
@@ -651,86 +674,77 @@ class Face(tune.Trainable):
             return 1.0
         return max(est_card / card, card / est_card)
 
-    def Query(self,
-              estimators,
-              oracle_card=None,
-              query=None,
-              table=None,
-              oracle_est=None):
-        assert query is not None
-        cols, ops, vals = query
-        card = oracle_est.Query(cols, ops,
-                                vals) if oracle_card is None else oracle_card
-        print('Q(', end='')
-        for c, o, v in zip(cols, ops, vals):
-            print('{} {} {}, '.format(c.name, o, str(v)), end='')
-        print('): ', end='')
-        print('\n  actual {} ({:.3f}%) '.format(card,
-                                                card / table.cardinality * 100),
-              end='')
-        for est in estimators:
-            est_card = est.Query(cols, ops, vals)
-            err = self.ErrorMetric(est_card, card)
-            est.AddError(err, est_card, card)
-            print('{} {} (err={:.3f}) '.format(
-                str(est), est_card, err), end='')
-        print()
+    def BatchErrorMetrix(self, est_list, oracle_list):
+        ret = np.zeros(len(est_list))
+        ID = 0
+        for est, real in zip(est_list, oracle_list):
+            ret[ID] = self.ErrorMetric(est, real)
+            ID = ID + 1
+        return ret
 
-    def evaluate(self, num_queries, done, estimators=None):
+    def evaluate(self, num_queries,  N=16000, num_iterations=3, alpha=0.5, beta=0.5, estimators=None):
         model = self.model
-        if isinstance(model, utils.DataParallelPassthrough):
-            model = model.module
         model.eval()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
             torch.cuda.synchronize()
 
+        target_map, domain_starts, domain_sizes = self.MakeVEGAS(model)
+
+        # 需要query转换一下
+        legal_tensors = []
+        def f_batch(inp, flow):
+            with torch.no_grad():
+                inp = inp.cuda()
+                st = time.time()
+                prob_list = flow.log_prob(inp)
+                prob_list = torch.exp(prob_list)
+                en = time.time()
+                return prob_list
+        z = torchquad.BatchMulVEGAS()
+        z.setValues(partial(f_batch, flow=model),
+                        dim=self.features,
+                        alpha=alpha,
+                        beta=beta,
+                        N=N,
+                        n=num_queries,
+                        iterations=num_iterations,
+                        integration_domains=legal_tensors,
+                        rng=None,
+                        seed=1234,
+                        reuse_sample_points=True,
+                        target_map=target_map,
+                        target_domain_starts=domain_starts,
+                        target_domain_sizes=domain_sizes,
+                        )
+
+        result = torch.cat(tuple(result))
+        FULL_SIZE = torch.Tensor([self.cardinality])
+        result = result * FULL_SIZE
+        result = result.to('cpu')
+
         results = {}
-        if num_queries:
-            if estimators is None:
-                estimators = self.MakeProgressiveSamplers(
-                    model,
-                    self.train_data if self.factorize else self.table,
-                    do_fanout_scaling=(self.dataset == 'imdb'))
+        est = "face"
+        errs = self.BatchErrorMetrix(result.int(), self.oracle_cards)
+        results['errors'] = [float(item) for item in errs]
+        results[est + '_max'] = np.max(errs)
+        results[est + '_p75'] = np.quantile(errs, 0.75)
+        results[est + '_p99'] = np.quantile(errs, 0.99)
+        results[est + '_p95'] = np.quantile(errs, 0.95)
+        results[est + '_median'] = np.median(errs)
 
-            assert self.loaded_queries is not None
-            num_queries = min(len(self.loaded_queries), num_queries)
-            for i in range(num_queries):
-                print('Query {}:'.format(i), end=' ')
-                query = self.loaded_queries[i]
-                self.Query(estimators,
-                           oracle_card=None if self.oracle_cards is None else
-                           self.oracle_cards[i],
-                           query=query,
-                           table=self.table,
-                           oracle_est=self.oracle)
-                if i % 100 == 0:
-                    for est in estimators:
-                        est.report()
-
-            for est in estimators:
-                results['errors'] = [float(item) for item in est.errs]
-                results[str(est) + '_max'] = np.max(est.errs)
-                results[str(est) + '_p75'] = np.quantile(est.errs, 0.75)
-                results[str(est) + '_p99'] = np.quantile(est.errs, 0.99)
-                results[str(est) + '_p95'] = np.quantile(est.errs, 0.95)
-                results[str(est) + '_median'] = np.median(est.errs)
-                est.report()
-
-                df = pd.DataFrame({
-                    'dur_ms': pd.Series(est.query_dur_ms),
-                    'errs': pd.Series(est.errs),
-                    'true_cards': pd.Series(est.true_cards),
-                    'est_cards': pd.Series(est.est_cards)
-                })
-                # series = pd.Series(est.query_dur_ms)
-                print(df.describe())
-                ul_method_part = f"_{self.ul_method}" if hasattr(
-                    self, 'ul_method') and self.ul_method else ""
-                csv_file = f'face_{str(est)}{ul_method_part}.csv'
-                csv_path = os.path.join(
-                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
-                df.to_csv(csv_path, index=False)
+        df = pd.DataFrame({
+            # 'dur_ms': pd.Series(est.query_dur_ms),
+            'errs': pd.Series(errs),
+            'true_cards': pd.Series(self.oracle_cards),
+            'est_cards': pd.Series(result)
+        })
+        ul_method_part = f"_{self.ul_method}" if hasattr(
+            self, 'ul_method') and self.ul_method else ""
+        csv_file = f'face_{str(est)}{ul_method_part}.csv'
+        csv_path = os.path.join(
+            common.CACHE_DIR, self.join_spec.join_name, csv_file)
+        df.to_csv(csv_path, index=False)
 
         return results
 

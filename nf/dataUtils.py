@@ -1,0 +1,97 @@
+
+import numpy as np
+
+
+def completeColumns(table, columns, operators, vals):
+    """ complete columns not used in query"""
+    ncols = table.dim
+    cs = table.columns
+    os, vs = [None] * ncols, [None] * ncols
+
+    for c, o, v in zip(columns, operators, vals):
+        idx = table.getColID(c if isinstance(c, str) else c.name)
+        os[idx] = o
+        vs[idx] = v
+
+    return cs, os, vs
+
+class DataWrapper():
+    def __init__(self, data):
+        
+        self.data = data
+        self.n = data.shape[0]
+        self.cardinality = data.shape[0]
+        self.dim = data.shape[1]
+        self.columns = data.columns
+        # self.dataset_name = dataset_name
+        
+        self.Mins = data.min(axis=0)
+        self.Maxs = data.max(axis=0)
+        
+        self.colMap = {col:i for i,col in enumerate(self.columns)}
+        # self.delta = deltas[self.dataset_name]
+
+    
+    def getColID(self, col):
+        return self.colMap[col]
+        
+    
+    def GetUnNormalizedValue(self, col_id, val):
+        return val
+        # if self.dataset_name=='power':
+        #     return val
+        # U = Norm_us[self.dataset_name]
+        # S = Norm_ss[self.dataset_name]
+        # ret = (val - U[col_id])/S[col_id]
+        # return ret
+
+
+
+    def GetLegalRange(self, col, op, val):
+        """ legal range for a column """
+        col_id = self.getColID(col)        
+        add_one = self.delta[col_id]
+        if op == '=':
+            l = self.GetUnNormalizedValue(col_id, val)
+            r = self.GetUnNormalizedValue(col_id, val + add_one)
+        elif op == '>' or op =='>=':
+            l = self.GetUnNormalizedValue(col_id, val)
+            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id] + add_one)
+        elif op == '<' or op =='<=':
+            l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
+            r = self.GetUnNormalizedValue(col_id, val + add_one)
+        elif op == 'in':
+            l = self.GetUnNormalizedValue(col_id, val[0])
+            r = self.GetUnNormalizedValue(col_id, val[1] + add_one)
+
+        return [l,r]
+    
+    
+    
+    def getLegalRangeQuery(self, query):
+        """legal range for a query"""
+        cols, ops, vals = query
+        cols, ops, vals = completeColumns(self, cols, ops, vals)
+        
+
+        legal_list = [[0., 1.]] * len(vals)
+        i = 0
+        for co, op, val_i in zip(cols, ops, vals):
+            col_id = self.getColID(co)
+            if val_i is None:
+                legal_list[i] = self.GetLegalRange(co, 'in', [self.Mins[col_id], self.Maxs[col_id]])
+            else:
+                legal_list[i] = self.GetLegalRange(co, op, val_i)
+            i = i + 1
+        return legal_list
+
+    
+    def getLegalRangeNQuery(self, queries):
+        """ legal ranges for N queries"""
+        legal_lists = []
+
+        for query in queries:
+            legal_lists.append(self.getLegalRangeQuery(query))
+        return legal_lists
+
+
