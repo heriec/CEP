@@ -8,7 +8,8 @@
             "cwd": "${workspaceFolder}",
             "name": "job-light",
             "type": "debugpy",
-           "request": "launch",
+            "request": "launch",
+            "justMyCode": false,
             "program": "debug.py"
         }
     ]
