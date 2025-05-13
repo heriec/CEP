@@ -21,6 +21,7 @@ class SamplerBasedIterDataset(IterableDataset):
             add_full_join_indicators=True,
             add_full_join_fanouts=True,
             initialize_sampler=True,
+            do_discretize=True,
             # Experimental: save/load CSV.
             save_samples=None,
             load_samples=None):
@@ -33,6 +34,7 @@ class SamplerBasedIterDataset(IterableDataset):
         self.dfs = [t.data for t in loaded_tables]
         self.disambiguate_column_names = disambiguate_column_names
         assert not (save_samples and load_samples), 'Set at most one of them.'
+        self.do_discretize = do_discretize
         self.save_samples = save_samples
         self.load_samples = load_samples
 
@@ -212,7 +214,7 @@ class SamplerBasedIterDataset(IterableDataset):
 
             self.buffer = np.hstack(discretized)
         else:
-            self.buffer = sampled_df
+            self.buffer = sampled_df.values
 
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:
@@ -222,5 +224,5 @@ class SamplerBasedIterDataset(IterableDataset):
         return self.buffer, curr_pointer
 
     def __next__(self):
-        batch, i = self.get_next()
+        batch, i = self.get_next(self.do_discretize)
         return batch[i]
