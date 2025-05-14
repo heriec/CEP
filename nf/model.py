@@ -61,7 +61,7 @@ def create_transform(num_flow_steps, linear_transform_type, features, hidden_fea
     return transform
 
 
-def load_reained_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound):
+def make_nf_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound):
     distribution = distributions.StandardNormal((features,))
     transform = create_transform(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks, dropout_probability, use_batch_norm, num_bins, tail_bound)
     flow = flows.Flow(transform, distribution)

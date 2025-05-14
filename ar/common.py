@@ -210,6 +210,12 @@ class Column(object):
                     self.all_distinct_values.astype(np.float64, copy=False), 0,
                     np.nan)
             self.distribution_size = len(self.all_distinct_values)
+    
+    def min(self):
+        return 0
+    
+    def max(self):
+        return self.distribution_size - 1
 
     def __repr__(self):
         return 'Column({}, distribution_size={})'.format(

@@ -9,7 +9,7 @@ def completeColumns(table, columns, operators, vals):
     os, vs = [None] * ncols, [None] * ncols
 
     for c, o, v in zip(columns, operators, vals):
-        idx = table.getColID(c if isinstance(c, str) else c.name)
+        idx = table.getColID(c)
         os[idx] = o
         vs[idx] = v
 
@@ -19,21 +19,25 @@ class DataWrapper():
     def __init__(self, data):
         
         self.data = data
-        self.n = data.shape[0]
-        self.cardinality = data.shape[0]
-        self.dim = data.shape[1]
+        self.dim = len(data.columns)
         self.columns = data.columns
         # self.dataset_name = dataset_name
+        self.Mins = []
+        self.Maxs = []
+        for c in self.columns:
+            self.Mins.append(c.min())
+            self.Maxs.append(c.max())
+
+        # self.Mins = data.min(axis=0)
+        # self.Maxs = data.max(axis=0)
         
-        self.Mins = data.min(axis=0)
-        self.Maxs = data.max(axis=0)
-        
-        self.colMap = {col:i for i,col in enumerate(self.columns)}
+        self.colMap = {col.name:i for i,col in enumerate(self.columns)}
         # self.delta = deltas[self.dataset_name]
+        self.delta = np.zeros(self.dim)
 
     
     def getColID(self, col):
-        return self.colMap[col]
+        return self.colMap[col if isinstance(col, str) else col.name]
         
     
     def GetUnNormalizedValue(self, col_id, val):
