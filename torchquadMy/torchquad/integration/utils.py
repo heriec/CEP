@@ -14,6 +14,7 @@ from functools import partial
 from loguru import logger
 
 from ..utils.set_precision import _get_precision
+from ..utils.set_up_backend import _get_default_backend
 # from utils.set_precision import _get_precision
 # from utils.set_up_backend import _get_default_backend
 
