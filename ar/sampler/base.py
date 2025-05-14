@@ -214,6 +214,8 @@ class SamplerBasedIterDataset(IterableDataset):
 
             self.buffer = np.hstack(discretized)
         else:
+            # fix: 将nan替换为0
+            sampled_df.fillna(0, inplace=True)
             self.buffer = sampled_df.values
 
     def get_next(self, do_discretize=True):
