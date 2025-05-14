@@ -25,7 +25,7 @@ from ar import estimators as estimators_lib
 from ar.sampler import factorized_sampler, fair_sampler
 import ar.train_utils as train_utils
 from nf import dataUtils
-from nf.model import load_reained_model
+from nf.model import make_nf_model
 
 
 def run_epoch(split,
@@ -123,7 +123,9 @@ def run_epoch(split,
             xb = xb[0]
         xb = xb.float().to(train_utils.get_device(), non_blocking=True)
         log_density = model.log_prob(xb)
-        loss = - torch.mean(log_density)
+        loss = -torch.mean(log_density)
+
+        losses.append(loss.detach().item())
 
         if split == 'train':
             opt.zero_grad()
@@ -364,7 +366,12 @@ class Face(tune.Trainable):
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
-
+            dw = dataUtils.DataWrapper(self.table)            
+            self.dw = dw
+            legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
+            legal_tensors = torch.Tensor(legal_lists).to(train_utils.get_device())
+            self.legal_tensors = legal_tensors
+            
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
                   torch.get_num_threads(), '; inter-op:',
@@ -443,7 +450,7 @@ class Face(tune.Trainable):
     def MakeModel(self, num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
                             dropout_probability, use_batch_norm, num_bins, tail_bound):
 
-        flow = load_reained_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
+        flow = make_nf_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
                             dropout_probability, use_batch_norm, num_bins, tail_bound)
         flow = flow.to(train_utils.get_device())
         return flow
@@ -603,21 +610,12 @@ class Face(tune.Trainable):
         if done:
             # NOTE: see comment at ReportModel() call site about model size.
             best_path = PATH
-            if self.fixed_ordering is None:
-                if self.seed is not None:
-                    PATH = 'nf/models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}.pt'.format(
-                        self.dataset, self.mb, self.best_bits,
-                        self.model.name(), self.epoch, self.seed)
-                else:
-                    PATH = 'nf/models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-{}.pt'.format(
-                        self.dataset, self.mb, self.best_bits,
-                        self.model.name(), self.epoch, self.seed, time.time())
+            if self.seed is not None:
+                PATH = 'models/{}-face-{:.1f}MB-model{:.3f}-{}epochs-seed{}.pt'.format(
+                    self.dataset, self.mb, self.best_bits, self.epoch, self.seed)
             else:
-                PATH = 'nf/models/{}-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-order{}.pt'.format(
-                    self.dataset, self.mb, self.best_bits, self.model.name(),
-                    self.epoch, self.seed,
-                    str(self.order_seed) if self.order_seed is not None else
-                    '_'.join(map(str, self.fixed_ordering))[:60])
+                PATH = 'models/{}-face-{:.1f}MB-model{:.3f}-{}epochs-seed{}-{}.pt'.format(
+                    self.dataset, self.mb, self.best_bits, self.epoch, self.seed, time.time())
 
             if self.dataset == 'imdb':
                 tuples_seen = self.bs * self.max_steps * self.epochs
@@ -644,7 +642,7 @@ class Face(tune.Trainable):
         self.tbx_logger.flush()
         self.tbx_logger.close()
 
-    def _log_result(self, results):
+    def log_result(self, results):
         psamples = {}
         # When we run > 1 epoch in one tune "iter", we want TensorBoard x-axis
         # to show our real epoch numbers.
