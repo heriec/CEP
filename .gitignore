@@ -17,7 +17,7 @@ datasets/*
 **/*.fdb_latexmk
 **/texput.fls
 wandb
-
+build
 cache
 
 MaskedLinear*.csv
