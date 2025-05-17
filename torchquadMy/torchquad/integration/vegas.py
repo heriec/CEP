@@ -365,5 +365,5 @@ class VEGAS(BaseIntegrator):
                 for res, sig2 in zip(self.results, self.sigma2)
                 if res != I_final
             ),
-            start=self.results[0] * 0.0,
+            self.results[0] * 0.0,
         )
