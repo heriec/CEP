@@ -20,8 +20,7 @@ from torch.utils import data
 import torchquad
 import wandb
 
-from ar import common, datasets, join_utils, made, sql, transformer, utils
-from ar import estimators as estimators_lib
+from ar import common, datasets, join_utils, sql, utils
 from ar.sampler import factorized_sampler, fair_sampler
 import ar.train_utils as train_utils
 from nf import dataUtils
@@ -213,6 +212,10 @@ class Face(tune.Trainable):
             torch.set_num_threads(config['__cpu'])
 
         # hard encoding
+        self.max_lr =  0.0015
+        self.epochs_per_iteration = 1
+        self.epochs = 800
+        self.max_steps = 128
         self.hidden_features = 64
         self.num_flow_steps = 5
         self.dropout_probability = 0
@@ -266,6 +269,8 @@ class Face(tune.Trainable):
             if len(self.join_tables) > 1:
                 join_spec, join_iter_dataset, loader, table = self.MakeSamplerDatasetLoader(
                     loaded_tables)
+                
+                self.mean, self.std = join_iter_dataset.get_mean_and_std()
 
                 self.join_spec = join_spec
                 self.train_data = join_iter_dataset
@@ -366,10 +371,10 @@ class Face(tune.Trainable):
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
-            dw = dataUtils.DataWrapper(self.table)            
+            dw = dataUtils.DataWrapper(self.table, self.mean, self.std)            
             self.dw = dw
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
-            legal_tensors = torch.Tensor(legal_lists).to(train_utils.get_device())
+            legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
             
         if config['__gpu'] == 0:
@@ -433,7 +438,9 @@ class Face(tune.Trainable):
             # Only initialize the sampler if training.
             initialize_sampler=self.init_full_data_sampler,
             save_samples=self._save_samples,
-            load_samples=self._load_samples)
+            load_samples=self._load_samples,
+            do_normalizing=True, # only for nf
+            )
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
@@ -456,46 +463,48 @@ class Face(tune.Trainable):
         return flow
 
     def MakeVEGAS(self, model):
-        dw = dataUtils.DataWrapper(data)
-        z = dw.getLegalRangeQuery([[], [], []])
-        full_integration_domain = torch.Tensor(z)
+        torch.set_default_tensor_type('torch.cuda.DoubleTensor')
+        z = self.dw.getLegalRangeQuery([[], [], []])
+        print(z)
+        full_integration_domain = torch.tensor(z, dtype=torch.float64)
         domain_starts = full_integration_domain[:, 0]
         domain_sizes = full_integration_domain[:, 1] - domain_starts
-        v = os.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
+        v = os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
         if os.path.exists(v):
             f = open(v, 'rb')
             target_map = pickle.load(f)
             f.close()
             return target_map, domain_starts, domain_sizes
         vegas = torchquad.VEGAS()
-        bigN = 1000000 * 40
-
+        max_iterations = 45
 
         def f_batch(inp, flow):
             with torch.no_grad():
                 inp = inp.cuda()
+                # print("inp is ", inp)
                 st = time.time()
-                prob_list = flow.log_prob(inp)
+                prob_list = flow.log_prob(inp.float())
+                prob_list = prob_list.double()
                 prob_list = torch.exp(prob_list)
                 en = time.time()
                 return prob_list
     
         st = time.time()
         result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
-                                 N=bigN,
+                                 N=100000 * max_iterations,
                                  integration_domain=full_integration_domain,
                                  use_warmup=True,
                                  use_grid_improve=True,
-                                 max_iterations=40)
+                                 max_iterations=max_iterations)
         en = time.time()
         print("Took ", en-st)
         print(result)
 
         print('result is ', result)
         target_map = vegas.map
-        f = open(os.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
+        f = open(os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
         pickle.dump(target_map, f)
-            return target_map, domain_starts, domain_sizes
+        return target_map, domain_starts, domain_sizes
         
     def _simple_save(self):
         path = os.path.join(
@@ -680,7 +689,8 @@ class Face(tune.Trainable):
             ID = ID + 1
         return ret
 
-    def evaluate(self, num_queries,  N=16000, num_iterations=3, alpha=0.5, beta=0.5, estimators=None):
+    def evaluate(self, num_queries,  N=16000, num_iterations=3, alpha=0.5, beta=0.5):
+        num_queries = min(len(self.loaded_queries), num_queries)
         model = self.model
         model.eval()
         if torch.cuda.is_available():
@@ -688,14 +698,13 @@ class Face(tune.Trainable):
             torch.cuda.synchronize()
 
         target_map, domain_starts, domain_sizes = self.MakeVEGAS(model)
-
-        # 需要query转换一下
-        legal_tensors = []
+        res = []
         def f_batch(inp, flow):
             with torch.no_grad():
                 inp = inp.cuda()
                 st = time.time()
-                prob_list = flow.log_prob(inp)
+                prob_list = flow.log_prob(inp.float())
+                prob_list = prob_list.double()
                 prob_list = torch.exp(prob_list)
                 en = time.time()
                 return prob_list
@@ -707,7 +716,7 @@ class Face(tune.Trainable):
                         N=N,
                         n=num_queries,
                         iterations=num_iterations,
-                        integration_domains=legal_tensors,
+                        integration_domains=self.legal_tensors,
                         rng=None,
                         seed=1234,
                         reuse_sample_points=True,
@@ -715,15 +724,15 @@ class Face(tune.Trainable):
                         target_domain_starts=domain_starts,
                         target_domain_sizes=domain_sizes,
                         )
+        res.append(z.integrate())
 
-        result = torch.cat(tuple(result))
-        FULL_SIZE = torch.Tensor([self.cardinality])
-        result = result * FULL_SIZE
-        result = result.to('cpu')
-
+        res = torch.cat(tuple(res)).cpu().numpy()
+        FULL_SIZE = self.cardinality
+        res = res * FULL_SIZE
+        res = res.astype(np.int64)
         results = {}
         est = "face"
-        errs = self.BatchErrorMetrix(result.int(), self.oracle_cards)
+        errs = self.BatchErrorMetrix(res, self.oracle_cards)
         results['errors'] = [float(item) for item in errs]
         results[est + '_max'] = np.max(errs)
         results[est + '_p75'] = np.quantile(errs, 0.75)
@@ -735,7 +744,7 @@ class Face(tune.Trainable):
             # 'dur_ms': pd.Series(est.query_dur_ms),
             'errs': pd.Series(errs),
             'true_cards': pd.Series(self.oracle_cards),
-            'est_cards': pd.Series(result)
+            'est_cards': pd.Series(res)
         })
         ul_method_part = f"_{self.ul_method}" if hasattr(
             self, 'ul_method') and self.ul_method else ""
@@ -743,6 +752,8 @@ class Face(tune.Trainable):
         csv_path = os.path.join(
             common.CACHE_DIR, self.join_spec.join_name, csv_file)
         df.to_csv(csv_path, index=False)
+
+        print(est, "max", np.max(errs), "99th", np.quantile(errs, 0.99), "95th", np.quantile(errs, 0.95), "median", np.quantile(errs, 0.5))
 
         return results
 
