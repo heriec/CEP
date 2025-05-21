@@ -4,7 +4,7 @@ import os
 import numpy as np
 import pandas as pd
 import torch
-from ar.common import TYPE_FANOUT, TYPE_INDICATOR, TYPE_NORMAL_ATTR, Column, Discretize, JoinTableAndColumnNames
+from ar.common import CACHE_DIR, TYPE_FANOUT, TYPE_INDICATOR, TYPE_NORMAL_ATTR, Column, Discretize, JoinTableAndColumnNames
 from torch.utils.data import IterableDataset
 
 
@@ -22,6 +22,7 @@ class SamplerBasedIterDataset(IterableDataset):
             add_full_join_fanouts=True,
             initialize_sampler=True,
             do_discretize=True,
+            do_normalizing=False,
             # Experimental: save/load CSV.
             save_samples=None,
             load_samples=None):
@@ -35,6 +36,7 @@ class SamplerBasedIterDataset(IterableDataset):
         self.disambiguate_column_names = disambiguate_column_names
         assert not (save_samples and load_samples), 'Set at most one of them.'
         self.do_discretize = do_discretize
+        self.do_normalizing = do_normalizing
         self.save_samples = save_samples
         self.load_samples = load_samples
 
@@ -171,7 +173,7 @@ class SamplerBasedIterDataset(IterableDataset):
         return self.materialized_samples[ptr:min(total, self.
                                                  materialized_samples_ptr)]
 
-    def _sample_batch(self, do_discretize=True):
+    def _sample_batch(self, do_discretize=True, do_normalizing=False):
         """Samples a raw pd.DataFrame; optionally discretize into np.ndarray."""
         if self.rng is None:
             wi = torch.utils.data.get_worker_info()
@@ -218,9 +220,49 @@ class SamplerBasedIterDataset(IterableDataset):
             sampled_df.fillna(0, inplace=True)
             self.buffer = sampled_df.values
 
+        # @+++ do_normalizing
+        if do_normalizing:
+            bin_size = 1.0
+            noise = np.random.uniform(0, bin_size, size=self.buffer.shape)
+            self.buffer = self.buffer + noise
+
+            for i in range(len(self.columns_in_join())):
+                if self.combined_columns_types[i] == TYPE_INDICATOR:
+                    continue
+                self.buffer[:, i] = (self.buffer[:, i] - self.mean[i])/self.std[i]
+    def get_mean_and_std(self):
+        """Returns the mean and std of the sampled data."""
+        file_prefix = self.join_spec.join_name.split('/')[0]
+        mean_file = os.path.join(CACHE_DIR, file_prefix, 'mean.npy')
+        std_file = os.path.join(CACHE_DIR, file_prefix, 'std.npy')
+        if os.path.exists(mean_file) and os.path.exists(std_file):
+            _mean = np.load(mean_file)
+            _std = np.load(std_file)
+            print(f'load mean and std from {mean_file} and {std_file}')
+            print("mean", _mean)
+            print("std", _std)
+            self.mean = _mean
+            self.std = _std
+            return _mean, _std
+
+        self.sampler.distribution_sample = 100000
+        self._sample_batch(self.do_discretize, False)
+
+        data = self.buffer
+        self.sampler.distribution_sample = None
+        _mean = np.mean(data, axis=0)
+        _std = np.std(data, axis=0)
+        np.save(mean_file, _mean)
+        np.save(std_file, _std)
+        print("mean", _mean)
+        print("std", _std)
+        self.mean = _mean
+        self.std = _std
+        return _mean, _std
+
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:
-            self._sample_batch(do_discretize)
+            self._sample_batch(do_discretize, self.do_normalizing)
         curr_pointer = self.pointer
         self.pointer += 1
         return self.buffer, curr_pointer
