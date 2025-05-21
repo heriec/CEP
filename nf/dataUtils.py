@@ -1,5 +1,6 @@
 
 import numpy as np
+import pandas as pd
 
 
 def completeColumns(table, columns, operators, vals):
@@ -16,9 +17,11 @@ def completeColumns(table, columns, operators, vals):
     return cs, os, vs
 
 class DataWrapper():
-    def __init__(self, data):
+    def __init__(self, data, mean, std):
         
         self.data = data
+        self.mean = mean
+        self.std = std
         self.dim = len(data.columns)
         self.columns = data.columns
         # self.dataset_name = dataset_name
@@ -33,21 +36,27 @@ class DataWrapper():
         
         self.colMap = {col.name:i for i,col in enumerate(self.columns)}
         # self.delta = deltas[self.dataset_name]
-        self.delta = np.zeros(self.dim)
+        self.delta = np.ones(self.dim)
 
     
     def getColID(self, col):
         return self.colMap[col if isinstance(col, str) else col.name]
         
     
-    def GetUnNormalizedValue(self, col_id, val):
-        return val
-        # if self.dataset_name=='power':
-        #     return val
-        # U = Norm_us[self.dataset_name]
-        # S = Norm_ss[self.dataset_name]
-        # ret = (val - U[col_id])/S[col_id]
-        # return ret
+    def GetUnNormalizedValue(self, col_id, val, add_one=0):
+        # 离散化
+        dvs = self.columns[col_id].all_distinct_values.copy()[1:]
+        bin_ids = pd.Categorical([val], categories=dvs).codes.copy()
+        bin_ids += 1
+        val = bin_ids[0]
+        val = val + add_one
+
+        U = self.mean
+        S = self.std
+        if self.columns[col_id].name.startswith('__in_'):
+            return val
+        ret = (val - U[col_id])/S[col_id]
+        return ret
 
 
 
@@ -57,16 +66,16 @@ class DataWrapper():
         add_one = self.delta[col_id]
         if op == '=':
             l = self.GetUnNormalizedValue(col_id, val)
-            r = self.GetUnNormalizedValue(col_id, val + add_one)
+            r = self.GetUnNormalizedValue(col_id, val, add_one)
         elif op == '>' or op =='>=':
             l = self.GetUnNormalizedValue(col_id, val)
-            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id] + add_one)
+            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)
         elif op == '<' or op =='<=':
             l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
-            r = self.GetUnNormalizedValue(col_id, val + add_one)
+            r = self.GetUnNormalizedValue(col_id, val, add_one)
         elif op == 'in':
             l = self.GetUnNormalizedValue(col_id, val[0])
-            r = self.GetUnNormalizedValue(col_id, val[1] + add_one)
+            r = self.GetUnNormalizedValue(col_id, val[1], add_one)
 
         return [l,r]
     
@@ -92,10 +101,4 @@ class DataWrapper():
     
     def getLegalRangeNQuery(self, queries):
         """ legal ranges for N queries"""
-        legal_lists = []
-
-        for query in queries:
-            legal_lists.append(self.getLegalRangeQuery(query))
-        return legal_lists
-
-
+        return [self.getLegalRangeQuery(query) for query in queries]
