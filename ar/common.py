@@ -215,7 +215,7 @@ class Column(object):
         return 0
     
     def max(self):
-        return self.distribution_size - 1
+        return self.all_distinct_values[-1]
 
     def __repr__(self):
         return 'Column({}, distribution_size={})'.format(
