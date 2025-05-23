@@ -7,6 +7,7 @@ from ray import tune
 from ar import NeuroCard
 from nf.face import Face
 from utils import load_dataset_config, single_addition_config
+from utils.config import load_model_config
 
 
 if __name__ == '__main__':
@@ -58,6 +59,7 @@ if __name__ == '__main__':
             'config': {
                 'cwd': os.getcwd(),
                 **load_dataset_config(experiment_name),
+                **load_model_config(args.model),
                 **single_addition_config(experiment_name, num_gpus, num_cpus)
             },
         }

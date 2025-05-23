@@ -1,0 +1,15 @@
+{
+    "max_lr": 0.0015,
+    "epochs_per_iteration": 1,
+    "epochs": 500,
+    "max_steps": 128,
+    "hidden_features": 64,
+    "num_flow_steps": 5,
+    "dropout_probability": 0,
+    "linear_transform_type": "lu",
+    "num_bins": 8,
+    "num_transform_blocks": 2,
+    "tail_bound": 3,
+    "use_batch_norm": false,
+    "queries_csv": "./queries/face-job-light.csv"
+}

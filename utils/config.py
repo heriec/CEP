@@ -30,6 +30,9 @@ def load_dataset_config(experiment_name):
     config = load_config(experiment_name, config)
     return config
 
+def load_model_config(model):
+    assert model in ['neurocard', 'face']
+    return load_config(f'model/{model}', {})
 
 def load_unlearning_config(method, config):
     assert method in ['stale', 'retrain', 'negatgrad',
