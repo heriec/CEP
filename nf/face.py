@@ -53,8 +53,7 @@ def run_epoch(split,
     dataset = train_data if split == 'train' else val_data
     losses = []
 
-    if loader is None:
-        loader = data.DataLoader(dataset, batch_size=batch_size)
+    loader = data.DataLoader(dataset, batch_size=batch_size)
 
     dur_meter = train_utils.AverageMeter(
         'dur', lambda v: '{:.0f}s'.format(v), display_average=False)
@@ -215,7 +214,7 @@ class Face(tune.Trainable):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        wandb_project = config['__run']
+        wandb_project = "face-job-light"
         run = wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
