@@ -425,6 +425,7 @@ class Face(tune.Trainable):
             initialize_sampler=self.init_full_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples,
+            add_full_join_fanouts=False,
             do_normalizing=True, # only for nf
             )
 
