@@ -255,7 +255,7 @@ class Face(tune.Trainable):
             if len(self.join_tables) > 1:
                 join_spec, join_iter_dataset, loader, table = self.MakeSamplerDatasetLoader(
                     loaded_tables)
-                
+
                 self.mean, self.std = join_iter_dataset.get_mean_and_std()
 
                 self.join_spec = join_spec
@@ -287,10 +287,9 @@ class Face(tune.Trainable):
         self.oracle = None
         self.table_bits = 0
 
-
         self.features = len(self.train_data.columns_in_join())
         model = self.MakeModel(self.num_flow_steps, self.linear_transform_type, self.features, self.hidden_features, self.num_transform_blocks,
-                            self.dropout_probability, self.use_batch_norm, self.num_bins, self.tail_bound)
+                               self.dropout_probability, self.use_batch_norm, self.num_bins, self.tail_bound)
 
         # NOTE: ReportModel()'s returned value is the true model size in
         # megabytes containing all all *trainable* parameters.  As impl
@@ -357,12 +356,12 @@ class Face(tune.Trainable):
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
-            dw = dataUtils.DataWrapper(self.table, self.mean, self.std)            
+            dw = dataUtils.DataWrapper(self.table, self.mean, self.std)
             self.dw = dw
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
-            
+
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
                   torch.get_num_threads(), '; inter-op:',
@@ -390,7 +389,7 @@ class Face(tune.Trainable):
             loaded = Rename(loaded)
 
             modules = list(self.model.net.children())
-            if len(modules) < 2 or type(modules[-2]) != nn.ReLU:
+            if len(modules) < 2 or not isinstance(modules[-2], nn.ReLU):
                 raise e
             # Try to load checkpoints created prior to a 7/28/20 fix where
             # there's an activation missing.
@@ -426,8 +425,8 @@ class Face(tune.Trainable):
             save_samples=self._save_samples,
             load_samples=self._load_samples,
             add_full_join_fanouts=False,
-            do_normalizing=True, # only for nf
-            )
+            do_normalizing=True,  # only for nf
+        )
 
         table = common.ConcatTables(loaded_tables,
                                     self.join_keys,
@@ -442,10 +441,10 @@ class Face(tune.Trainable):
         return join_spec, join_iter_dataset, loader, table
 
     def MakeModel(self, num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
-                            dropout_probability, use_batch_norm, num_bins, tail_bound):
+                  dropout_probability, use_batch_norm, num_bins, tail_bound):
 
         flow = make_nf_model(num_flow_steps, linear_transform_type, features, hidden_features, num_transform_blocks,
-                            dropout_probability, use_batch_norm, num_bins, tail_bound)
+                             dropout_probability, use_batch_norm, num_bins, tail_bound)
         flow = flow.to(train_utils.get_device())
         return flow
 
@@ -475,7 +474,7 @@ class Face(tune.Trainable):
                 prob_list = torch.exp(prob_list)
                 en = time.time()
                 return prob_list
-    
+
         st = time.time()
         result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
                                  N=100000 * max_iterations,
@@ -484,7 +483,7 @@ class Face(tune.Trainable):
                                  use_grid_improve=True,
                                  max_iterations=max_iterations)
         en = time.time()
-        print("Took ", en-st)
+        print("Took ", en - st)
         print(result)
 
         print('result is ', result)
@@ -492,7 +491,7 @@ class Face(tune.Trainable):
         f = open(os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
         pickle.dump(target_map, f)
         return target_map, domain_starts, domain_sizes
-        
+
     def _simple_save(self):
         path = os.path.join(
             wandb.run.dir, 'model-{}-{}.h5'.format(self.epoch,
@@ -672,7 +671,7 @@ class Face(tune.Trainable):
             ID = ID + 1
         return ret
 
-    def evaluate(self, num_queries,  N=16000, num_iterations=3, alpha=0.5, beta=0.5):
+    def evaluate(self, num_queries, N=16000, num_iterations=3, alpha=0.5, beta=0.5):
         num_queries = min(len(self.loaded_queries), num_queries)
         model = self.model
         model.eval()
@@ -682,6 +681,7 @@ class Face(tune.Trainable):
 
         target_map, domain_starts, domain_sizes = self.MakeVEGAS(model)
         res = []
+
         def f_batch(inp, flow):
             with torch.no_grad():
                 inp = inp.cuda()
@@ -693,20 +693,20 @@ class Face(tune.Trainable):
                 return prob_list
         z = torchquad.BatchMulVEGAS()
         z.setValues(partial(f_batch, flow=model),
-                        dim=self.features,
-                        alpha=alpha,
-                        beta=beta,
-                        N=N,
-                        n=num_queries,
-                        iterations=num_iterations,
-                        integration_domains=self.legal_tensors,
-                        rng=None,
-                        seed=1234,
-                        reuse_sample_points=True,
-                        target_map=target_map,
-                        target_domain_starts=domain_starts,
-                        target_domain_sizes=domain_sizes,
-                        )
+                    dim=self.features,
+                    alpha=alpha,
+                    beta=beta,
+                    N=N,
+                    n=num_queries,
+                    iterations=num_iterations,
+                    integration_domains=self.legal_tensors,
+                    rng=None,
+                    seed=1234,
+                    reuse_sample_points=True,
+                    target_map=target_map,
+                    target_domain_starts=domain_starts,
+                    target_domain_sizes=domain_sizes,
+                    )
         res.append(z.integrate())
 
         res = torch.cat(tuple(res)).cpu().numpy()
