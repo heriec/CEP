@@ -211,20 +211,6 @@ class Face(tune.Trainable):
         if config['__gpu'] == 0:
             torch.set_num_threads(config['__cpu'])
 
-        # hard encoding
-        self.max_lr =  0.0015
-        self.epochs_per_iteration = 1
-        self.epochs = 800
-        self.max_steps = 128
-        self.hidden_features = 64
-        self.num_flow_steps = 5
-        self.dropout_probability = 0
-        self.linear_transform_type='lu'
-        self.num_bins = 8
-        self.num_transform_blocks = 2
-        self.tail_bound = 3
-        self.use_batch_norm = False
-
         # W&B.
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
