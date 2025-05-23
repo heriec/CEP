@@ -82,11 +82,14 @@ def JobToQuery(csv_file, use_alias_keys=True):
             join_dict = _get_join_dict(
                 next(reader), table_dict, use_alias_keys)
             predicate_dict = _get_predicate_dict(next(reader), table_dict)
-            true_cardinality = int(next(reader)[0])
+            try:
+                true_cardinality = int(next(reader)[0])
+            except BaseException:
+                true_cardinality = None
             # @+++
             try:
                 unlearning_card = int(next(reader)[0])
-            except:
+            except BaseException:
                 unlearning_card = None
             if unlearning_card is not None:
                 res = (list(table_dict.values()), join_dict, predicate_dict, true_cardinality, unlearning_card)
