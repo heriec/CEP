@@ -504,8 +504,7 @@ class Face(tune.Trainable):
     def step(self):
         if self.checkpoint_to_load:
             self.model.model_bits = 0
-            results = self.evaluate(self.num_eval_queries_at_checkpoint_load,
-                                    done=True)
+            results = self.evaluate(self.num_eval_queries_at_checkpoint_load)
             self._maybe_check_asserts(results, returns=None)
             return {
                 'epoch': 0,
@@ -540,10 +539,7 @@ class Face(tune.Trainable):
             self._simple_save()
 
         done = self.epoch >= self.epochs
-        results = self.evaluate(
-            max(self.num_eval_queries_at_end,
-                self.num_eval_queries_per_iteration)
-            if done else self.num_eval_queries_per_iteration, done)
+        results = self.evaluate(max(self.num_eval_queries_at_end, self.num_eval_queries_per_iteration))
 
         returns = {
             'epochs': self.epoch,
