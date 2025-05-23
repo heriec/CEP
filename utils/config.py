@@ -34,10 +34,10 @@ def load_model_config(model):
     assert model in ['neurocard', 'face']
     return load_config(f'model/{model}', {})
 
-def load_unlearning_config(method, config):
+def load_unlearning_config(method, model, config):
     assert method in ['stale', 'retrain', 'negatgrad',
                       'fine-tune', 'projected-gradient', 'prune-synflow', 'ssd', 'freeze']
-    return load_config(f'unlearning/{method}', config)
+    return load_config(f'unlearning/{model}/{method}', config)
 
 
 def load_filter_config(filter):

@@ -6,6 +6,7 @@ import os
 import ray
 from ray import tune
 import torch
+from unlearning.face_unlearning import FaceUnlearning
 from unlearning.filter import get_filter_Spec
 from unlearning.neurocard_unlearning import NeuroCardUnlearning
 from utils import *
@@ -25,7 +26,7 @@ if __name__ == '__main__':
                         help='Whether to evaluate the model.')
     parser.add_argument('--model',
                         default='neurocard',
-                        action='model',
+                        type=str,
                         help='Model to use for training.')
     # Resources per trial.
     parser.add_argument('--cpus',
@@ -59,7 +60,7 @@ if __name__ == '__main__':
     num_cpus = args.cpus
 
     tune_config = {
-        'run': NeuroCardUnlearning,
+        'run': NeuroCardUnlearning if args.model == 'neurocard' else FaceUnlearning,
         'checkpoint_at_end': True,
         'checkpoint_freq': 1,
         'resources_per_trial': {
@@ -74,12 +75,12 @@ if __name__ == '__main__':
         config['filters'] = load_filter_config(args.filter)
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
-            cur_config = load_unlearning_config(method, cur_config)
+            cur_config = load_unlearning_config(method, args.model, cur_config)
             if args.eval:
                 cur_config = load_eval_config(method, cur_config)
                 cur_config['eval'] = True
             else:
-                cur_config = load_unlearning_config(method, cur_config)
+                cur_config = load_unlearning_config(method, args.model, cur_config)
             name = f'{experiment_name}-{method}'
             experiments[name] = {
                 **tune_config,
