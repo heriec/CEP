@@ -27,6 +27,18 @@ class JoinOrderBenchmark(object):
         'mk': 'movie_keyword',
     }
 
+    TABLE_NAME_TO_ALIAS = {
+        'cast_info': 'ci',
+        'company_type': 'ct',
+        'movie_companies': 'mc',
+        'title': 't',
+        'company_name': 'cn',
+        'keyword': 'k',
+        'movie_info_idx': 'mi_idx',
+        'info_type': 'it',
+        'movie_info': 'mi',
+        'movie_keyword': 'mk',
+    }
     # Columns where only equality filters make sense.
     CATEGORICAL_COLUMNS = collections.defaultdict(
         list,
@@ -293,7 +305,7 @@ def LoadTableByFilters(tables, data_dir='./datasets/job/', filters={}, use_cols=
             remain, deleted = filterTable(filter, table, data_dir, table_use_cols)
             remain_tables.append(remain)
             deleted_tables.append(deleted)
-    
+
     # 需要重新组装deleted来供后续使用
     DELETED = {}
     for i in range(len(deleted_tables)):
@@ -307,6 +319,7 @@ def LoadTableByFilters(tables, data_dir='./datasets/job/', filters={}, use_cols=
             d.append(copy.deepcopy(full_tables[j]))
         DELETED[tables[i]] = d
     return remain_tables, deleted_tables, full_tables, DELETED
+
 
 def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
