@@ -29,12 +29,11 @@ def GenerateQueries(queries_csv, num_queries, tables_in_templates, join_spec, rn
             left = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[ls[0]]}.{ls[1]}'
             right = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[rs[0]]}.{rs[1]}'
             return f'{left}={right}'
-        
+
         ss = s.split('.')
         s = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[ss[0]]}.{ss[1]}'
         return s
     alias_join_clauses = [replace_from_dict(jc) for jc in join_clauses]
-
 
     # Take only the content columns.
     content_cols = []
@@ -133,7 +132,7 @@ def GenerateQueries(queries_csv, num_queries, tables_in_templates, join_spec, rn
 
         if len(queries) >= num_queries:
             break
-    
+
     result_data = []
     for i, (query_cols, query_ops, query_vals) in enumerate(queries):
         filter = []
@@ -157,6 +156,7 @@ def GenerateQueries(queries_csv, num_queries, tables_in_templates, join_spec, rn
     print('Template done.')
     return queries
 
+
 def get_true_card(queries_csv, join_spec):
     queries = sql.JobToQuery(queries_csv, use_alias_keys=False)
     tables = set()
@@ -171,7 +171,7 @@ def get_true_card(queries_csv, join_spec):
     for table in tables:
         tables_dict[table] = datasets.TryLoad(
             table, true_tables_path[table], use_cols=None, type_casts={}, escapechar='\\').data
-    cardinalities= []
+    cardinalities = []
     for query in queries:
         tables = query[0]
         join_dict = query[1]
@@ -232,7 +232,40 @@ def get_true_card(queries_csv, join_spec):
             line = f'{line}#{cardinalities[i]}'
             result_data.append(line)
             i += 1
+        # 写入cache文件
+    with open(queries_csv, 'w') as f:
+        f.write('\n'.join(result_data))
 
+
+def addQueryTables(queries_csv, new_file, join_spec):
+    """Add tables to the queries CSV."""
+    table_names = join_spec.join_tables
+    join_clauses = join_spec.join_clauses
+    alias_table_names = [f'{t} {datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[t]}' for t in table_names]
+
+    def replace_from_dict(s):
+        if '=' in s:
+            ss = s.split('=')
+            left, right = ss[0], ss[1]
+            ls = left.split('.')
+            rs = right.split('.')
+            left = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[ls[0]]}.{ls[1]}'
+            right = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[rs[0]]}.{rs[1]}'
+            return f'{left}={right}'
+
+        ss = s.split('.')
+        s = f'{datasets.JoinOrderBenchmark.TABLE_NAME_TO_ALIAS[ss[0]]}.{ss[1]}'
+        return s
+    alias_join_clauses = [replace_from_dict(jc) for jc in join_clauses]
+    result_data = []
+    with open(queries_csv) as f:
+        for i, line in enumerate(f):
+            line = line.strip()
+            s = line.split('#')
+            tmp = [','.join(alias_table_names), ','.join(alias_join_clauses), s[2]]
+            result_data.append('#'.join(tmp))
+    with open(new_file, 'w') as f:
+        f.write('\n'.join(result_data))
 
 
 if __name__ == '__main__':
@@ -249,5 +282,8 @@ if __name__ == '__main__':
         table = datasets.LoadImdb(t, use_cols=use_cols)
         loaded_tables.append(table)
 
-    queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
+    # queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
+    # get_true_card(queries_csv, join_spec)
+
+    addQueryTables('./queries/job-light.csv', queries_csv, join_spec)
     get_true_card(queries_csv, join_spec)
