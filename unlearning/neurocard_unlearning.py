@@ -443,7 +443,7 @@ class NeuroCardUnlearning(NeuroCard):
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity(self.model)
-                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.rate)
+                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map,self.join_spec.join_name, self.rate)
                 check_sparsity(self.model)
                 pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':

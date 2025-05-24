@@ -20,16 +20,19 @@ class LargeWeightUnstructured(prune.BasePruningMethod):
         mask = torch.where(importance_scores >= threshold, torch.zeros_like(tensor), default_mask)
         return mask
     
-def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict):
+def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name):
     remain_dataset.sampler_distribution()
-    distribution = np.load("./cache/job-light-a2be9f04_fact_distribution_raw.npy", allow_pickle=True)
+    split = join_name.split('-')
+    folder_name = '-'.join([split[0], split[1], split[3]])
+
+    distribution = np.load(f"./cache/{folder_name}/distribution_raw.npy", allow_pickle=True)
     dis = []
     for d in distribution:
         d = d / np.sum(d)
         d = torch.tensor(d).to(train_utils.get_device())
         dis.append(d)
 
-    distribution = np.load("./cache/job-light-unlearning-a2be9f04-242c2616_fact_distribution_raw.npy", allow_pickle=True)
+    distribution = np.load(f"./cache/{join_name}/distribution_raw.npy", allow_pickle=True)
     Qs = []
     weights = []
     for d in distribution:
@@ -90,7 +93,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     return deleted_score_dict, remain_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, alpha=1, iter=False):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, lambd=1, alpha=1, iter=False):
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             prune.custom_from_mask(m, name="weight", mask=m.mask)
@@ -108,7 +111,7 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, ratio, lambd=1, al
                 if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
                     deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
                     remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
-            deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict)
+            deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
             # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
             ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
 

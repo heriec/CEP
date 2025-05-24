@@ -532,5 +532,5 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
     def save_distribution_to_file(self):
         # 将self.distribution保存到文件中
         file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
-        np.save(f'{CACHE_DIR}/{file_prefix}/fact_distribution_raw.npy', self.distribution)
+        np.save(f'{CACHE_DIR}/{file_prefix}/distribution_raw.npy', self.distribution)
         self.save_distribution = False
