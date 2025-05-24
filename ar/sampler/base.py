@@ -259,6 +259,11 @@ class SamplerBasedIterDataset(IterableDataset):
         self.mean = _mean
         self.std = _std
         return _mean, _std
+    
+    def set_mean_and_std(self, mean, std):
+        """Sets the mean and std of the sampled data."""
+        self.mean = mean
+        self.std = std
 
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:
