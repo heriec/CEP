@@ -10,7 +10,7 @@ from unlearning.face_unlearning import FaceUnlearning
 from unlearning.filter import get_filter_Spec
 from unlearning.neurocard_unlearning import NeuroCardUnlearning
 from utils import *
-from utils.config import load_eval_config, load_filter_config
+from utils.config import load_eval_config, load_filter_config, load_model_config
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -86,6 +86,7 @@ if __name__ == '__main__':
                 **tune_config,
                 'config': {
                     **cur_config,
+                    **load_model_config(args.model),
                     **single_addition_config(name, num_gpus, num_cpus)
                 },
             }
