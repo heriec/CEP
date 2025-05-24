@@ -669,13 +669,11 @@ class FaceUnlearning(Face):
             # NOTE: see comment at ReportModel() call site about model size.
             best_path = PATH
             if self.seed is not None:
-                PATH = '{}/{}-face-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}.pt'.format(unlearning_model_folder,
-                                                                                        self.dataset, self.mb, self.model.model_bits,
-                                                                                        self.model.name(), self.epoch, self.seed)
+                PATH = '{}/{}-face-{:.1f}MB-model{:.3f}-{}epochs-seed{}.pt'.format(unlearning_model_folder,
+                                                                                        self.dataset, self.mb, self.model.model_bits, self.epoch, self.seed)
             else:
-                PATH = '{}/{}-face-{:.1f}MB-model{:.3f}-{}-{}epochs-seed{}-{}.pt'.format(unlearning_model_folder,
-                                                                                            self.dataset, self.mb, self.model.model_bits,
-                                                                                            self.model.name(), self.epoch, self.seed, time.time())
+                PATH = '{}/{}-face-{:.1f}MB-model{:.3f}-{}epochs-seed{}-{}.pt'.format(unlearning_model_folder,
+                                                                                            self.dataset, self.mb, self.model.model_bits, self.epoch, self.seed, time.time())
 
             if self.dataset == 'imdb':
                 tuples_seen = self.bs * self.max_steps * self.epochs
