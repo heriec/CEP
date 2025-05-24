@@ -24,6 +24,7 @@ class FactorizedDeletedSamplerIterDataset(SamplerBasedIterDataset):
         add_full_join_indicators=True,
         add_full_join_fanouts=True,
         initialize_sampler=True,
+        do_normalizing=False,
         save_samples=None,
         load_samples=None):
         join_spec.join_name = f"{join_spec.join_name}/deleted/{delete_table}"
@@ -35,7 +36,7 @@ class FactorizedDeletedSamplerIterDataset(SamplerBasedIterDataset):
         # 更改join_tree
         join_spec.join_tree = utils.get_join_tree(join_spec.join_graph, delete_table)
         super().__init__(loaded_tables, join_spec, sample_batch_size, build_indexes, disambiguate_column_names,
-                        add_full_join_indicators, add_full_join_fanouts, initialize_sampler, save_samples, load_samples)
+                        add_full_join_indicators, add_full_join_fanouts, initialize_sampler, do_normalizing=do_normalizing, save_samples=save_samples, load_samples=load_samples)
 
     def _init_sampler(self):
         self.sampler = FactorizedSampler(self.tables, self.join_spec,
