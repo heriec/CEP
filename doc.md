@@ -227,3 +227,187 @@ direct_io_layer.bias
             nll += kl_loss
         return nll
 ```
+
+
+
+```
+Flow(
+  (_transform): CompositeTransform(
+    (_transforms): ModuleList(
+      (0): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): CompositeTransform(
+            (_transforms): ModuleList(
+              (0): RandomPermutation()
+              (1): LULinear()
+            )
+          )
+          (1): PiecewiseRationalQuadraticCouplingTransform(
+            (transform_net): ResidualNet(
+              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (blocks): ModuleList(
+                (0): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+                (1): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+              )
+              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+            )
+            (unconditional_transform): PiecewiseRationalQuadraticCDF()
+          )
+        )
+      )
+      (1): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): CompositeTransform(
+            (_transforms): ModuleList(
+              (0): RandomPermutation()
+              (1): LULinear()
+            )
+          )
+          (1): PiecewiseRationalQuadraticCouplingTransform(
+            (transform_net): ResidualNet(
+              (initial_layer): Linear(in_features=3, out_features=64, bias=True)
+              (blocks): ModuleList(
+                (0): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+                (1): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+              )
+              (final_layer): Linear(in_features=64, out_features=46, bias=True)
+            )
+            (unconditional_transform): PiecewiseRationalQuadraticCDF()
+          )
+        )
+      )
+      (2): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): CompositeTransform(
+            (_transforms): ModuleList(
+              (0): RandomPermutation()
+              (1): LULinear()
+            )
+          )
+          (1): PiecewiseRationalQuadraticCouplingTransform(
+            (transform_net): ResidualNet(
+              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (blocks): ModuleList(
+                (0): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+                (1): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+              )
+              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+            )
+            (unconditional_transform): PiecewiseRationalQuadraticCDF()
+          )
+        )
+      )
+      (3): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): CompositeTransform(
+            (_transforms): ModuleList(
+              (0): RandomPermutation()
+              (1): LULinear()
+            )
+          )
+          (1): PiecewiseRationalQuadraticCouplingTransform(
+            (transform_net): ResidualNet(
+              (initial_layer): Linear(in_features=3, out_features=64, bias=True)
+              (blocks): ModuleList(
+                (0): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+                (1): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+              )
+              (final_layer): Linear(in_features=64, out_features=46, bias=True)
+            )
+            (unconditional_transform): PiecewiseRationalQuadraticCDF()
+          )
+        )
+      )
+      (4): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): CompositeTransform(
+            (_transforms): ModuleList(
+              (0): RandomPermutation()
+              (1): LULinear()
+            )
+          )
+          (1): PiecewiseRationalQuadraticCouplingTransform(
+            (transform_net): ResidualNet(
+              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (blocks): ModuleList(
+                (0): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+                (1): ResidualBlock(
+                  (linear_layers): ModuleList(
+                    (0): Linear(in_features=64, out_features=64, bias=True)
+                    (1): Linear(in_features=64, out_features=64, bias=True)
+                  )
+                  (dropout): Dropout(p=0, inplace=False)
+                )
+              )
+              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+            )
+            (unconditional_transform): PiecewiseRationalQuadraticCDF()
+          )
+        )
+      )
+      (5): CompositeTransform(
+        (_transforms): ModuleList(
+          (0): RandomPermutation()
+          (1): LULinear()
+        )
+      )
+    )
+  )
+  (_distribution): StandardNormal()
+  (_embedding_net): Identity()
+)
+```
