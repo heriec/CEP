@@ -103,9 +103,10 @@ class FaceUnlearning(Face):
                         remain_tables, DELETED, self.full_data)
                     self.remain_tables = remain_tables
 
-                    self.mean, self.std = self.LoadFullDatasetMeanStd()
+                    self.mean, self.std = self.LoadFullDatasetMeanStd(join_spec)
 
                     self.train_data = join_iter_remain_dataset
+                    join_iter_remain_dataset.set_mean_and_std(self.mean, self.std)
                     self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
 
                 self.join_spec = join_spec
@@ -190,8 +191,8 @@ class FaceUnlearning(Face):
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
 
-    def LoadFullDatasetMeanStd(self):
-        join_name = self.join_spec.join_name
+    def LoadFullDatasetMeanStd(self, join_spec):
+        join_name = join_spec.join_name
         split = join_name.split('-')
         folder_name = '-'.join([split[0], split[1], split[3]])
         mean_file = os.path.join(common.CACHE_DIR, folder_name, 'mean.npy')
@@ -425,7 +426,7 @@ class FaceUnlearning(Face):
         res = res.astype(np.int64)
         results = {}
         est = "face"
-        errs = self.BatchErrorMetrix(res, self.oracle_cards)
+        errs = self.BatchErrorMetrix(res, self.unlearning_cards)
         results['errors'] = [float(item) for item in errs]
         results[est + '_max'] = np.max(errs)
         results[est + '_p75'] = np.quantile(errs, 0.75)
@@ -440,7 +441,7 @@ class FaceUnlearning(Face):
         df = pd.DataFrame({
             # 'dur_ms': pd.Series(est.query_dur_ms),
             'errs': pd.Series(errs),
-            'true_cards': pd.Series(self.oracle_cards),
+            'true_cards': pd.Series(self.unlearning_cards),
             'est_cards': pd.Series(res)
         })
         ul_method_part = f"_{self.ul_method}" if hasattr(
