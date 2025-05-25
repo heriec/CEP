@@ -439,14 +439,14 @@ class FaceUnlearning(Face):
         denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
         mask = denominator != 0
         cumi = numerator[mask] / denominator[mask]
-        results[str(est) + '_cumi'] = cumi
+        results[est + '_cumi'] = np.mean(cumi)
 
         df = pd.DataFrame({
             # 'dur_ms': pd.Series(est.query_dur_ms),
-            'errs': pd.Series(est.errs),
-            'true_cards': pd.Series(est.true_cards),
-            'est_cards': pd.Series(est.est_cards),
-            'oracle_cards': pd.Series(est.oracle_cards),
+            'errs': pd.Series(errs),
+            'true_cards': pd.Series(self.unlearning_cards),
+            'est_cards': pd.Series(res),
+            'before_cards': pd.Series(self.oracle_cards),
             'cumi': pd.Series(cumi)
         })
         ul_method_part = f"_{self.ul_method}" if hasattr(
