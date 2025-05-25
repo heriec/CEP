@@ -440,7 +440,6 @@ class FaceUnlearning(Face):
         mask = denominator != 0
         cumi = numerator[mask] / denominator[mask]
         results[str(est) + '_cumi'] = cumi
-        est.report()
 
         df = pd.DataFrame({
             'dur_ms': pd.Series(est.query_dur_ms),
