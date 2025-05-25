@@ -75,18 +75,13 @@ if __name__ == '__main__':
         config['filters'] = load_filter_config(args.filter)
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
-            cur_config = load_unlearning_config(method, args.model, cur_config)
-            if args.eval:
-                cur_config = load_eval_config(method, cur_config)
-                cur_config['eval'] = True
-            else:
-                cur_config = load_unlearning_config(method, args.model, cur_config)
             name = f'{experiment_name}-{method}'
             experiments[name] = {
                 **tune_config,
                 'config': {
-                    **load_model_config(args.model),
                     **cur_config,
+                    **load_model_config(args.model),
+                    **load_unlearning_config(method, args.model, {}),
                     **single_addition_config(name, num_gpus, num_cpus)
                 },
             }
