@@ -170,6 +170,8 @@ class FaceUnlearning(Face):
         self.loaded_queries = None
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
+            # 替换 self.queries_csv
+            self.queries_csv  = self.queries_csv + '.face'
             print('Loading queries from', self.queries_csv)
             # 存在filters需要替换基数 self.join_spec
             self.queries_csv = filteredWorkload(
