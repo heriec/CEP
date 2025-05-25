@@ -596,6 +596,8 @@ class FaceUnlearning(Face):
                     summary_writer=self.tbx_logger._file_writer,
                     lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda)
+            elif self.ul_method == 'stale':
+                mean_epoch_train_loss = 1
             else:
                 assert False, self.ul_method
             self.epoch += 1
