@@ -442,7 +442,7 @@ class FaceUnlearning(Face):
         results[str(est) + '_cumi'] = cumi
 
         df = pd.DataFrame({
-            'dur_ms': pd.Series(est.query_dur_ms),
+            # 'dur_ms': pd.Series(est.query_dur_ms),
             'errs': pd.Series(est.errs),
             'true_cards': pd.Series(est.true_cards),
             'est_cards': pd.Series(est.est_cards),
