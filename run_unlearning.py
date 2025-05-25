@@ -85,8 +85,8 @@ if __name__ == '__main__':
             experiments[name] = {
                 **tune_config,
                 'config': {
-                    **cur_config,
                     **load_model_config(args.model),
+                    **cur_config,
                     **single_addition_config(name, num_gpus, num_cpus)
                 },
             }
