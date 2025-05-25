@@ -285,5 +285,5 @@ if __name__ == '__main__':
     # queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
     # get_true_card(queries_csv, join_spec)
 
-    addQueryTables('./queries/job-light.csv', queries_csv, join_spec)
+    addQueryTables('./queries/job-light.backup', queries_csv, join_spec)
     get_true_card(queries_csv, join_spec)
