@@ -406,14 +406,17 @@ class NeuroCardUnlearning(NeuroCard):
                 numerator = np.array(est.est_cards) - np.array(self.oracle_cards)
                 denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
                 mask = denominator != 0
-                results[str(est) + '_cumi'] = np.mean(numerator[mask] / denominator[mask])
+                cumi = numerator[mask] / denominator[mask]
+                results[str(est) + '_cumi'] = cumi
                 est.report()
 
                 df = pd.DataFrame({
                     'dur_ms': pd.Series(est.query_dur_ms),
                     'errs': pd.Series(est.errs),
                     'true_cards': pd.Series(est.true_cards),
-                    'est_cards': pd.Series(est.est_cards)
+                    'est_cards': pd.Series(est.est_cards),
+                    'oracle_cards': pd.Series(est.oracle_cards),
+                    'cumi': pd.Series(cumi)
                 })
                 # series = pd.Series(est.query_dur_ms)
                 print(df.describe())
