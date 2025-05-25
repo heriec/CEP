@@ -11,8 +11,16 @@ def completeColumns(table, columns, operators, vals):
 
     for c, o, v in zip(columns, operators, vals):
         idx = table.getColID(c)
-        os[idx] = o
-        vs[idx] = v
+        if os[idx] is not None:
+            if os[idx] in ['>', '<', '>=', '<=']:
+                os[idx] = 'in'
+                vv = [min(v, vs[idx]), max(v, vs[idx])]
+                vs[idx] = vv
+            else:
+                raise ValueError(f"Unsupported operator {os[idx]} {o} for column {c}")
+        else:
+            os[idx] = o
+            vs[idx] = v
 
     return cs, os, vs
 
