@@ -100,7 +100,7 @@ def JobToQuery(csv_file, use_alias_keys=True):
         return queries
 
 
-def UnpackQueries(concat_table, queries):
+def UnpackQueries(concat_table, queries, add_full_join_indicators=True):
     """Converts custom query representation to (cols, ops, vals)."""
     converted = []
     true_cards = []
@@ -123,10 +123,11 @@ def UnpackQueries(concat_table, queries):
                 skip = True
                 break
             # Add the indicators.
-            idx = concat_table.ColumnIndex('__in_{}'.format(table))
-            query_cols.append(concat_table.columns[idx])
-            query_ops.append('=')
-            query_vals.append(1)
+            if add_full_join_indicators:
+                idx = concat_table.ColumnIndex('__in_{}'.format(table))
+                query_cols.append(concat_table.columns[idx])
+                query_ops.append('=')
+                query_vals.append(1)
 
         if skip:
             continue
