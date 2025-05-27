@@ -2,6 +2,7 @@
 """Unbiased join sampler using the Exact Weight algorithm."""
 
 import collections
+import os
 
 import glog as log
 import networkx
@@ -80,6 +81,9 @@ class JoinCountTableActor(object):
             self.index_provider = rustlib.IndexProvider(
                 f"{join_spec.join_name}/{table}.jk.indices", null_row_offset)
         else:
+            # @+++
+            # This is the root table, which has no parent.
+            self.table_join_key = f"{table}.{join_spec.join_keys[table][0]}"
             self.jct_distribution = get_distribution(
                 self.jct[f"{self.table}.weight"])
         log.info(f"JoinCountTableActor `{table}` is ready.")
@@ -273,6 +277,37 @@ class FactorizedSampler(object):
         full_sample = self._rearrange_columns(full_sample)
         full_sample.replace(NULL, np.nan, inplace=True)
         return full_sample
+    
+    def get_min_max(self):
+        file_prefix = self.join_spec.join_name.split('/')[0]
+        file = f'{CACHE_DIR}/{file_prefix}/table_col_min_max.npy'
+        if os.path.exists(file):
+            print(f'Loading table_col_min_max from {file}')
+            table_col_min_max = np.load(file, allow_pickle=True).item()
+            return table_col_min_max
+        table_col_min_max = {}
+        def get_table_df(t):
+            for dt in self.dt_actors:
+                if dt.table == t:
+                    return dt.df
+            return None
+
+        for table in self.sampling_tables_ordering:
+            jct_actor = self.jct_actors[table]
+            df = get_table_df(table)
+            table_join_key = jct_actor.table_join_key
+            # print(jct_actor.parent_join_key)
+            filtered_jct = jct_actor.jct[table_join_key][jct_actor.jct[table_join_key] != -1]
+            joint_df = df[df[table_join_key].isin(filtered_jct)]
+            for min_, max_ in zip(joint_df.min().iteritems(), joint_df.max().iteritems()):
+                table_col_min_max[min_[0]] = {
+                    'min': min_[1],
+                    'max': max_[1]
+                }
+        # save table_col_min_max to file
+        # np.save(file, table_col_min_max)
+        print(f'Saving table_col_min_max to {file}')
+        return table_col_min_max      
 
 
 class FactorizedSamplerIterDataset(SamplerBasedIterDataset):
