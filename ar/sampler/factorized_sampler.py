@@ -69,6 +69,7 @@ class JoinCountTableActor(object):
         self.jct = jct
         self.table = table
         parents = list(join_spec.join_tree.predecessors(table))
+        self.parents = parents
         assert len(parents) <= 1, parents
         if len(parents) == 1:
             parent = parents[0]
