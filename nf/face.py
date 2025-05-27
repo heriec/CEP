@@ -353,7 +353,7 @@ class Face(tune.Trainable):
         self.oracle_cards = None
         if self.dataset == 'imdb' and len(self.join_tables) > 1:
             # 替换 self.queries_csv
-            self.queries_csv  = self.queries_csv + '.face'
+            self.queries_csv = self.queries_csv + '.face'
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
