@@ -356,8 +356,18 @@ class Face(tune.Trainable):
             self.queries_csv = self.queries_csv + '.face'
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
-                self.table, queries_job_format)
-            dw = dataUtils.DataWrapper(self.table, self.mean, self.std)
+                self.table, queries_job_format, add_full_join_indicators=False)
+            table_col_min_max = self.train_data.sampler.get_min_max()
+            for t, min_max in table_col_min_max.items():
+                print(f'Table col {t} min:', min_max['min'])
+                print(f'Table {t} max:', min_max['max'])
+
+            dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=False)
+            for t, min_max in table_col_min_max.items():
+                print(f'Table col {t} min:', min_max['min'])
+                print(f'Table {t} max:', min_max['max'])
+
+            dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=False)
             self.dw = dw
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
