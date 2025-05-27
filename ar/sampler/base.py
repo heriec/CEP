@@ -233,8 +233,8 @@ class SamplerBasedIterDataset(IterableDataset):
     def get_mean_and_std(self):
         """Returns the mean and std of the sampled data."""
         file_prefix = self.join_spec.join_name.split('/')[0]
-        mean_file = os.path.join(CACHE_DIR, file_prefix, 'mean.npy')
-        std_file = os.path.join(CACHE_DIR, file_prefix, 'std.npy')
+        mean_file = os.path.join(CACHE_DIR, file_prefix, f'{self.do_discretize}_mean.npy')
+        std_file = os.path.join(CACHE_DIR, file_prefix, f'{self.do_discretize}_std.npy')
         if os.path.exists(mean_file) and os.path.exists(std_file):
             _mean = np.load(mean_file)
             _std = np.load(std_file)
