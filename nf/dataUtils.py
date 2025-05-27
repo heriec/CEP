@@ -25,19 +25,22 @@ def completeColumns(table, columns, operators, vals):
     return cs, os, vs
 
 class DataWrapper():
-    def __init__(self, data, mean, std):
+    def __init__(self, data, table_col_min_max, mean, std, do_discretize=False):
         
         self.data = data
         self.mean = mean
         self.std = std
         self.dim = len(data.columns)
         self.columns = data.columns
+        self.do_discretize = do_discretize
         # self.dataset_name = dataset_name
         self.Mins = []
         self.Maxs = []
         for c in self.columns:
-            self.Mins.append(c.min())
-            self.Maxs.append(c.max())
+            # self.Mins.append(c.min())
+            # self.Maxs.append(c.max())
+            self.Mins.append(table_col_min_max[c.name.replace(':', '.')]['min'])
+            self.Maxs.append(table_col_min_max[c.name.replace(':', '.')]['max'])
 
         # self.Mins = data.min(axis=0)
         # self.Maxs = data.max(axis=0)
