@@ -464,11 +464,11 @@ class Face(tune.Trainable):
         domain_starts = full_integration_domain[:, 0]
         domain_sizes = full_integration_domain[:, 1] - domain_starts
         v = os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
-        if os.path.exists(v):
-            f = open(v, 'rb')
-            target_map = pickle.load(f)
-            f.close()
-            return target_map, domain_starts, domain_sizes
+        # if os.path.exists(v):
+        #     f = open(v, 'rb')
+        #     target_map = pickle.load(f)
+        #     f.close()
+        #     return target_map, domain_starts, domain_sizes
         vegas = torchquad.VEGAS()
         max_iterations = 45
 
