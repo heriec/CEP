@@ -90,18 +90,43 @@ class DataWrapper():
         """ legal range for a column """
         col_id = self.getColID(col)        
         add_one = self.delta[col_id]
+        # important: 对 val 的范围进行处理
+        def _scale_less(val):
+            """ 小于号的处理"""
+            if val < self.Mins[col_id]:
+                # val = self.Mins[col_id] + (add_one / 10e5)
+                raise ValueError(f"remove this query, {col} {op} {val} is not legal")
+            if val > self.Maxs[col_id]:
+                val = self.Maxs[col_id]
+            return val
+        
+        def _scale_greater(val):
+            """ 大于号的处理"""
+            if val < self.Mins[col_id]:
+                val = self.Mins[col_id]
+            if val > self.Maxs[col_id]:
+                # val = self.Maxs[col_id] + 1 - (add_one / 10e5)
+                raise ValueError(f"remove this query, {col} {op} {val} is not legal")
+            return val
+
         if op == '=':
             l = self.GetUnNormalizedValue(col_id, val)
             r = self.GetUnNormalizedValue(col_id, val, add_one)
         elif op == '>' or op =='>=':
+            val = _scale_greater(val)
             l = self.GetUnNormalizedValue(col_id, val)
             r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)
         elif op == '<' or op =='<=':
+            val = _scale_less(val)
             l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
             r = self.GetUnNormalizedValue(col_id, val, add_one)
         elif op == 'in':
-            l = self.GetUnNormalizedValue(col_id, val[0])
-            r = self.GetUnNormalizedValue(col_id, val[1], add_one)
+            l_val, r_val = val
+            l_val = _scale_greater(l_val)
+            r_val = _scale_less(r_val)
+
+            l = self.GetUnNormalizedValue(col_id, l_val)
+            r = self.GetUnNormalizedValue(col_id, r_val, add_one)
 
         return [l,r]
     
