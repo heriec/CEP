@@ -52,6 +52,14 @@ class DataWrapper():
         
     
     def GetUnNormalizedValue(self, col_id, val, add_one=0):
+        if not self.do_discretize:
+            val += add_one
+            U = self.mean
+            S = self.std
+            if self.columns[col_id].name.startswith('__in_'):
+                return val
+            ret = (val - U[col_id]) / S[col_id]
+            return ret
         # 离散化
         dvs = self.columns[col_id].all_distinct_values.copy()[1:]
         bin_ids = pd.Categorical([val], categories=dvs).codes.copy()
