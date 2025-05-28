@@ -11,16 +11,7 @@ class RemainFactorizedSamplerIterDataset(FactorizedSamplerIterDataset):
             self,
             loaded_tables,
             join_spec,
-            sample_batch_size=512,
-            build_indexes=True,
-            disambiguate_column_names=False,
-            add_full_join_indicators=True,
-            add_full_join_fanouts=True,
-            initialize_sampler=True,
-            save_samples=None,
-            load_samples=None,
-            do_normalizing=False):
+            **kwargs):
         join_spec.join_name = join_spec.join_name + '/remain'
         join_spec.load_table_prefix = join_spec.load_remain_table_prefix
-        super().__init__(loaded_tables, join_spec, sample_batch_size, build_indexes, disambiguate_column_names,
-                         add_full_join_indicators, add_full_join_fanouts, initialize_sampler, do_normalizing=do_normalizing, save_samples=save_samples, load_samples=load_samples)
+        super().__init__(loaded_tables, join_spec, **kwargs)
