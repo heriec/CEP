@@ -360,7 +360,7 @@ class Face(tune.Trainable):
             table_col_min_max = self.train_data.sampler.get_min_max()
             for t, min_max in table_col_min_max.items():
                 print(f'Table col {t} min:', min_max['min'])
-                print(f'Table {t} max:', min_max['max'])
+                print(f'Table col {t} max:', min_max['max'])
 
             dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=False)
             self.dw = dw

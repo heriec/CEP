@@ -1,7 +1,7 @@
 {
     "ul_method": "fine-tune",
     "epochs": 80,
-    "pre_model": "./models/imdb-face-0.6MB-model6.29-500epochs-131.07Mtups-seed0.pt",
+    "pre_model": "./models/imdb-face-0.4MB-model3.952-150epochs-39.32Mtups-seed0",
     "init_full_data_sampler": false,
     "init_remain_data_sampler": true,
     "init_deleted_data_sampler": false
