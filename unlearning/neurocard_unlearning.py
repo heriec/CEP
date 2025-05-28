@@ -88,14 +88,14 @@ class NeuroCardUnlearning(NeuroCard):
                 self.join_tables, data_dir=self.data_dir, filters=self.filters, use_cols=self.use_cols)
             _, self.full_data, _, _ = self.MakeSamplerDatasetLoader(full_tables)
             full_join_iter_dataset = self.full_data.join_iter_dataset if self.factorize else self.full_data
-            
+
             full_data_col_pos = 0
             for i, (t, remain) in enumerate(zip(self.join_tables, remain_tables)):
                 # 拿到新的dv值
                 for c, f_c in zip(remain.columns, full_tables[i].columns):
                     if c.name not in self.join_keys[t]:
                         full_col = full_join_iter_dataset.combined_columns[full_data_col_pos]
-                        full_col_type  = full_join_iter_dataset.combined_columns_types[full_data_col_pos]
+                        full_col_type = full_join_iter_dataset.combined_columns_types[full_data_col_pos]
                         if full_col_type == common.TYPE_NORMAL_ATTR:
                             table_cols_domains.append((c.name, c.all_distinct_values, full_col.all_distinct_values))
                         full_data_col_pos += 1
@@ -106,8 +106,11 @@ class NeuroCardUnlearning(NeuroCard):
 
             # fanout 和 indicator
             for i in range(full_data_col_pos, len(full_join_iter_dataset.combined_columns)):
-                table_cols_domains.append((full_join_iter_dataset.combined_columns[i].name, None, full_join_iter_dataset.combined_columns[i].all_distinct_values))
-                 
+                table_cols_domains.append(
+                    (full_join_iter_dataset.combined_columns[i].name,
+                     None,
+                     full_join_iter_dataset.combined_columns[i].all_distinct_values))
+
             self.table_cols_domains = table_cols_domains
             if len(self.join_tables) > 1:
                 if self.ul_method == 'retrain':
@@ -115,9 +118,9 @@ class NeuroCardUnlearning(NeuroCard):
                     self.train_data = self.full_data
                 else:
                     join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
-                    remain_tables, DELETED, self.full_data)
+                        remain_tables, DELETED, self.full_data)
                     self.remain_tables = remain_tables
-                    
+
                     self.train_data = join_iter_remain_dataset
                     self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
 
@@ -296,7 +299,7 @@ class NeuroCardUnlearning(NeuroCard):
                 self.factorize_blacklist if self.factorize_blacklist else [],
                 word_size_bits=self.word_size_bits,
                 factorize_fanouts=self.factorize_fanouts)
-            
+
         # DELETED
         DELETED_join_iter_dataset_map = {}
 
@@ -328,7 +331,6 @@ class NeuroCardUnlearning(NeuroCard):
             DELETED_join_iter_dataset_map[d_name] = join_iter_deleted_dataset
 
         return join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table
-    
 
     def MakeRetrainDataset(self, remain_tables):
         assert self.sampler in ['fair_sampler',
@@ -359,9 +361,9 @@ class NeuroCardUnlearning(NeuroCard):
                 self.factorize_blacklist if self.factorize_blacklist else [],
                 word_size_bits=self.word_size_bits,
                 factorize_fanouts=self.factorize_fanouts)
-        
+
         return join_spec, join_iter_remain_dataset, table
-    
+
     def evaluate(self, num_queries, estimators=None):
         model = self.model
         if isinstance(model, utils.DataParallelPassthrough):
@@ -441,12 +443,12 @@ class NeuroCardUnlearning(NeuroCard):
                 'done': True,
                 'results': results,
             }
-        
+
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity(self.model)
-                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map,self.join_spec.join_name, self.rate)
+                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
                 check_sparsity(self.model)
                 pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':
@@ -626,7 +628,7 @@ class NeuroCardUnlearning(NeuroCard):
             print('Test bits:', returns['test_bits'])
         # pplot(self.model, plot_neuron_distribution)
         if done:
-            self._maybe_check_asserts(results, returns)        
+            self._maybe_check_asserts(results, returns)
         self.save_result_json(returns)
         return returns
 
