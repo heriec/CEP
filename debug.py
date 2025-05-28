@@ -19,7 +19,7 @@ if __name__ == '__main__':
     config['filters'] = load_config(filter, {})
     model_config = load_model_config(model)
     config.update(model_config)
-    # config = load_unlearning_config(method, model, config)
+    config = load_unlearning_config(method, model, config)
     # config['eval'] = True
     config["epochs_per_iteration"] = 1
     config['__gpu'] = 1
@@ -32,6 +32,6 @@ if __name__ == '__main__':
     config['word_size_bits'] = 11
     # unlearning = NeuroCard(config)
     # unlearning = NeuroCardUnlearning(config)
-    unlearning = Face(config)
-    # unlearning = FaceUnlearning(config)
+    # unlearning = Face(config)
+    unlearning = FaceUnlearning(config)
     unlearning.step()

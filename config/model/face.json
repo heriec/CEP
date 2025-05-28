@@ -1,7 +1,7 @@
 {
     "factorize": false,
     "max_lr": 0.0015,
-    "epochs_per_iteration": 3,
+    "epochs_per_iteration": 1,
     "epochs": 150,
     "max_steps": 128,
     "hidden_features": 64,

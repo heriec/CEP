@@ -30,6 +30,7 @@ from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, global_prune
 from unlearning.sampler import RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
+from utils.logger import HiddenPrints
 from utils.plt_img import plot_neuron_distribution, pplot
 
 
@@ -45,6 +46,8 @@ class FaceUnlearning(Face):
 
         if config['__gpu'] == 0:
             torch.set_num_threads(config['__cpu'])
+
+        self.do_discretize = False
 
         # W&B.
         # Do wandb.init() after the os.chdir() above makes sure that the Git
@@ -179,9 +182,24 @@ class FaceUnlearning(Face):
             print('filter new queries from', self.queries_csv)
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards, self.unlearning_cards = sql.UnpackQueries(
-                self.table, queries_job_format)
+                self.table, queries_job_format, add_full_join_indicators=False)
+            """
+            TODO
+            这里需要处理
+            fine-tune传入之前的范围
+            retrain是现在的范围，但是现在范围又缩小了
+            我们范围裁剪怎么处理？
+            
+            """
+            if self.ul_method == 'retrain':
+                table_col_min_max = self.train_data.sampler.get_min_max()
+            else:
+                table_col_min_max = self.LoadFullDatasetMinMax(self.join_spec)
+            for t, min_max in table_col_min_max.items():
+                print(f'Table col {t} min:', min_max['min'])
+                print(f'Table col {t} max:', min_max['max'])
 
-            dw = dataUtils.DataWrapper(self.table, self.mean, self.std)
+            dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=self.do_discretize)
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
@@ -197,13 +215,25 @@ class FaceUnlearning(Face):
         join_name = join_spec.join_name
         split = join_name.split('-')
         folder_name = '-'.join([split[0], split[1], split[3]])
-        mean_file = os.path.join(common.CACHE_DIR, folder_name, 'mean.npy')
-        std_file = os.path.join(common.CACHE_DIR, folder_name, 'std.npy')
+        mean_file = os.path.join(common.CACHE_DIR, folder_name, f'{self.do_discretize}_mean.npy')
+        std_file = os.path.join(common.CACHE_DIR, folder_name, f'{self.do_discretize}_std.npy')
         if os.path.exists(mean_file) and os.path.exists(std_file):
             mean = np.load(mean_file)
             std = np.load(std_file)
             print('Loaded full dataset mean and std from:', mean_file, std_file)
             return mean, std
+        raise FileNotFoundError("Full dataset mean and std files not found: {}, {}".format(mean_file, std_file))
+    
+    def LoadFullDatasetMinMax(self, join_spec):
+        join_name = join_spec.join_name
+        split = join_name.split('-')
+        folder_name = '-'.join([split[0], split[1], split[3]])
+        min_max_file = os.path.join(common.CACHE_DIR, folder_name, 'table_col_min_max.npy')
+        if os.path.exists(min_max_file):
+            min_max = np.load(min_max_file, allow_pickle=True).item()
+            print('Loaded full dataset min and max from:', min_max_file)
+            return min_max
+        raise FileNotFoundError("Full dataset min and max file not found: {}".format(min_max_file))
 
     def MakeOptimizer(self, model):
         if self.use_transformer:
@@ -273,6 +303,8 @@ class FaceUnlearning(Face):
             initialize_sampler=self.init_remain_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples,
+            do_discretize=self.do_discretize,
+            add_full_join_indicators=False,
             add_full_join_fanouts=False,
             do_normalizing=True,  # only for nf
         )
@@ -302,6 +334,8 @@ class FaceUnlearning(Face):
                 initialize_sampler=self.init_deleted_data_sampler,
                 save_samples=self._save_samples,
                 load_samples=self._load_samples,
+                do_discretize=self.do_discretize,
+                add_full_join_indicators=False,
                 add_full_join_fanouts=False,
                 do_normalizing=True,  # only for nf
             )
@@ -331,6 +365,8 @@ class FaceUnlearning(Face):
             initialize_sampler=self.init_remain_data_sampler,
             save_samples=self._save_samples,
             load_samples=self._load_samples,
+            do_discretize=self.do_discretize,
+            add_full_join_indicators=False,
             add_full_join_fanouts=False,
             do_normalizing=True)
 
@@ -368,12 +404,13 @@ class FaceUnlearning(Face):
                 return prob_list
 
         st = time.time()
-        result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
-                                 N=100000 * max_iterations,
-                                 integration_domain=full_integration_domain,
-                                 use_warmup=True,
-                                 use_grid_improve=True,
-                                 max_iterations=max_iterations)
+        with HiddenPrints():
+            result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
+                                    N=100000 * max_iterations,
+                                    integration_domain=full_integration_domain,
+                                    use_warmup=True,
+                                    use_grid_improve=True,
+                                    max_iterations=max_iterations)
         en = time.time()
         print("Took ", en - st)
         print(result)
@@ -405,22 +442,23 @@ class FaceUnlearning(Face):
                 en = time.time()
                 return prob_list
         z = torchquad.BatchMulVEGAS()
-        z.setValues(partial(f_batch, flow=model),
-                    dim=self.features,
-                    alpha=alpha,
-                    beta=beta,
-                    N=N,
-                    n=num_queries,
-                    iterations=num_iterations,
-                    integration_domains=self.legal_tensors,
-                    rng=None,
-                    seed=1234,
-                    reuse_sample_points=True,
-                    target_map=target_map,
-                    target_domain_starts=domain_starts,
-                    target_domain_sizes=domain_sizes,
-                    )
-        res.append(z.integrate())
+        with HiddenPrints():
+            z.setValues(partial(f_batch, flow=model),
+                        dim=self.features,
+                        alpha=alpha,
+                        beta=beta,
+                        N=N,
+                        n=num_queries,
+                        iterations=num_iterations,
+                        integration_domains=self.legal_tensors,
+                        rng=None,
+                        seed=1234,
+                        reuse_sample_points=True,
+                        target_map=target_map,
+                        target_domain_starts=domain_starts,
+                        target_domain_sizes=domain_sizes,
+                        )
+            res.append(z.integrate())
 
         res = torch.cat(tuple(res)).cpu().numpy()
         FULL_SIZE = self.cardinality
