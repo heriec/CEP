@@ -305,7 +305,7 @@ class FactorizedSampler(object):
                     'max': max_[1]
                 }
         # save table_col_min_max to file
-        # np.save(file, table_col_min_max)
+        np.save(file, table_col_min_max)
         print(f'Saving table_col_min_max to {file}')
         return table_col_min_max      
 
