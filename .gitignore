@@ -19,5 +19,6 @@ datasets/*
 wandb
 build
 cache
+*.egg-info
 
 MaskedLinear*.csv
