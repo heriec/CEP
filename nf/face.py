@@ -456,7 +456,7 @@ class Face(tune.Trainable):
         flow = flow.to(train_utils.get_device())
         return flow
 
-    def MakeVEGAS(self, model):
+    def MakeVEGAS(self, model, max_iterations=20):
         torch.set_default_tensor_type('torch.cuda.DoubleTensor')
         z = self.dw.getLegalRangeQuery([[], [], []])
         print(z)
@@ -470,7 +470,7 @@ class Face(tune.Trainable):
         #     f.close()
         #     return target_map, domain_starts, domain_sizes
         vegas = torchquad.VEGAS()
-        max_iterations = 45
+        N = (self.cube ** self.features) * self.cube_sample_num
 
         def f_batch(inp, flow):
             with torch.no_grad():
@@ -485,7 +485,7 @@ class Face(tune.Trainable):
 
         st = time.time()
         result = vegas.integrate(partial(f_batch, flow=model), dim=self.features,
-                                 N=100000 * max_iterations,
+                                 N=N * max_iterations,
                                  integration_domain=full_integration_domain,
                                  use_warmup=True,
                                  use_grid_improve=True,
@@ -679,7 +679,7 @@ class Face(tune.Trainable):
             ID = ID + 1
         return ret
 
-    def evaluate(self, num_queries, N=16000, num_iterations=3, alpha=0.5, beta=0.5):
+    def evaluate(self, num_queries, num_iterations=3, alpha=0.5, beta=0.5):
         num_queries = min(len(self.loaded_queries), num_queries)
         model = self.model
         model.eval()
@@ -699,12 +699,13 @@ class Face(tune.Trainable):
                 prob_list = torch.exp(prob_list)
                 en = time.time()
                 return prob_list
+        N = (self.cube ** self.features) * self.cube_sample_num
         z = torchquad.BatchMulVEGAS()
         z.setValues(partial(f_batch, flow=model),
                     dim=self.features,
                     alpha=alpha,
                     beta=beta,
-                    N=N,
+                    N=N * num_iterations,
                     n=num_queries,
                     iterations=num_iterations,
                     integration_domains=self.legal_tensors,

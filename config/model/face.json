@@ -11,6 +11,8 @@
     "num_bins": 8,
     "num_transform_blocks": 2,
     "tail_bound": 3,
+    "cube": 2,
+    "cube_sample_num": 4,
     "join_how": "inner",
     "use_batch_norm": false
 }
