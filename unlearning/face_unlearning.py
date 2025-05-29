@@ -110,6 +110,9 @@ class FaceUnlearning(Face):
 
                     self.train_data = join_iter_remain_dataset
                     join_iter_remain_dataset.set_mean_and_std(self.mean, self.std)
+                    for d_name, join_iter_deleted_dataset in DELETED_join_iter_dataset_map.items():
+                        join_iter_deleted_dataset.set_mean_and_std(self.mean, self.std)
+
                     self.DELETED_join_iter_dataset_map = DELETED_join_iter_dataset_map
 
                 self.join_spec = join_spec
