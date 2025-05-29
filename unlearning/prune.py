@@ -29,6 +29,22 @@ def check_sparsity(model):
 
     return remain_weight_ratie
 
+def check_sparsity_face(model):
+    sum_list = 0
+    zero_sum = 0
+    for name, m in model.named_modules():
+        if isinstance(m, nn.Linear):
+            sum_list = sum_list + float(m.weight.nelement())
+            zero_sum = zero_sum + float(torch.sum((m.weight  == 0)))
+
+    if zero_sum:
+        remain_weight_ratie = 100 * (1 - zero_sum / sum_list)
+        print("* remain weight ratio = ", 100 * (1 - zero_sum / sum_list), "%")
+    else:
+        print("no weight for calculating sparsity")
+        remain_weight_ratie = None
+
+    return remain_weight_ratie
 
 def global_prune(model, dataloader, ratio, method="synflow"):
     iteration_number = (
