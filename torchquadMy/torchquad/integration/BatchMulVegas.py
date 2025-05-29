@@ -45,6 +45,7 @@ class BatchMulVEGAS(BaseIntegrator):
                   reuse_sample_points=False,
                   rng=None,
                   seed=None,
+                  input_range=None
                   ):
         """ Initialize required attributes"""
         self._fn = fn
@@ -64,6 +65,10 @@ class BatchMulVEGAS(BaseIntegrator):
         elif seed is not None:
             raise ValueError("seed and rng cannot both be passed")
         self.rng = rng
+        
+        # @+++
+        self.mask = None
+        self.input_range = input_range
 
 
         self._N_increment = N // (self._iterations )
@@ -187,6 +192,23 @@ class BatchMulVEGAS(BaseIntegrator):
         # (n, bla ,dim)
         inp = self.x.permute(1,2,0)
 
+        # @+++
+        def make_mask_by_range():
+            mask = torch.ones((self._n, self.x.size(-1)), dtype=torch.bool)
+            if self.input_range is not None:
+                dim = self.x.size(0)
+                for i in range(dim):
+                    range_tensor = torch.tensor(self.input_range[i])  # (R, 2)
+                    low = range_tensor[:, 0].view(-1, 1, 1)  # (R, 1)
+                    high = range_tensor[:, 1].view(-1, 1, 1)  # (R, 1)
+                    x_expanded = self.x[i].unsqueeze(0)  # [1, B, S]
+                    in_range = (x_expanded >= low) & (x_expanded <= high)  # [R, B, S]
+                    mask_dim = in_range.any(dim=0)
+                    mask = mask & mask_dim
+                self.mask = mask
+
+        make_mask_by_range()
+
         # (total_n, dim)
         inp = inp.view(-1, inp.shape[-1])
 
@@ -208,7 +230,7 @@ class BatchMulVEGAS(BaseIntegrator):
 
         if self.use_grid_improve:
             self.map.accumulate_weight(self.y, jf_vec2)
-        jf, jf2 = self.strat.accumulate_weight(self.nevals, jf_vec)  # update strat
+        jf, jf2 = self.strat.accumulate_weight(self.nevals, jf_vec, mask=self.mask)  # update strat
         neval_inverse = 1.0 / astype(self.nevals, self.y.dtype)
 
         ih = jf * (neval_inverse * self.strat.V_cubes)  # Compute integral per cube
@@ -293,6 +315,8 @@ class BatchMulVEGAS(BaseIntegrator):
         res_num = torch.sum(results/sigma2, dim=1)
         res_den = torch.sum(1./sigma2, dim=1)
         res = res_num / res_den
+
+        res = torch.nan_to_num(res, nan=0.0)
         return res
 
     """ helper functions"""

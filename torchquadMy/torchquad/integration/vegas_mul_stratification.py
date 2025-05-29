@@ -55,7 +55,7 @@ class VEGASMultiStratification:
         self.positions = self._get_indices(nevals_arange)
 
 
-    def accumulate_weight(self, nevals, weight_all_cubes):
+    def accumulate_weight(self, nevals, weight_all_cubes, mask=None):
         """Accumulate weights for the cubes.
 
         Args:
@@ -115,6 +115,17 @@ class VEGASMultiStratification:
 
         # Store counts
         self.strat_counts = astype(nevals, self.dtype)
+
+        # @++++
+        if mask is not None:
+            mask = mask.clone().view(-1)
+            tmp_JF = self.JF.clone().view(-1)
+            tmp_JF2 = self.JF2.clone().view(-1)
+            tmp_JF[idx] *= mask
+            tmp_JF2[idx] *= mask
+            tmp_JF = tmp_JF.view(self.JF.shape)
+            tmp_JF2 = tmp_JF2.view(self.JF2.shape)
+            return tmp_JF, tmp_JF2
 
         return self.JF, self.JF2
 
