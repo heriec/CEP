@@ -367,6 +367,11 @@ class Face(tune.Trainable):
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
+            if self.domain_informed_correction:
+                range_mask = self.train_data.sampler.get_range_mask()
+                self.range_norm_mask = dw.normalizeRangeMask(range_mask)
+            else:
+                self.range_norm_mask = None
 
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
@@ -715,6 +720,7 @@ class Face(tune.Trainable):
                     target_map=target_map,
                     target_domain_starts=domain_starts,
                     target_domain_sizes=domain_sizes,
+                    input_range=self.range_norm_mask,
                     )
         res.append(z.integrate())
 
