@@ -195,6 +195,7 @@ class FaceUnlearning(Face):
                 table_col_min_max = self.train_data.sampler.get_min_max()
             else:
                 table_col_min_max = self.LoadFullDatasetMinMax(self.join_spec)
+                range_mask = self.train_data.sampler.get_range_mask()
             for t, min_max in table_col_min_max.items():
                 print(f'Table col {t} min:', min_max['min'])
                 print(f'Table col {t} max:', min_max['max'])
@@ -203,6 +204,8 @@ class FaceUnlearning(Face):
             legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
+
+            self.range_norm_mask = dw.normalizeRangeMask(range_mask)
             self.dw = dw
 
         if config['__gpu'] == 0:

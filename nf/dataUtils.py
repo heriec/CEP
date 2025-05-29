@@ -153,3 +153,16 @@ class DataWrapper():
     def getLegalRangeNQuery(self, queries):
         """ legal ranges for N queries"""
         return [self.getLegalRangeQuery(query) for query in queries]
+    
+    def normalizeRangeMask(self, range_mask):
+        range_norm_mask = []
+
+        for col, col_id in self.colMap.items():
+            rg = range_mask[col.replace(':', '.')]
+            col_rg = []
+            for l, r in rg:
+                l = self.GetUnNormalizedValue(col_id, l)
+                r = self.GetUnNormalizedValue(col_id, r, add_one=self.delta[col_id])
+                col_rg.append([l, r])
+            range_norm_mask.append(col_rg)
+        return range_norm_mask

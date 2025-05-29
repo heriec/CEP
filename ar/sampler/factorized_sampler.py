@@ -278,6 +278,12 @@ class FactorizedSampler(object):
         full_sample.replace(NULL, np.nan, inplace=True)
         return full_sample
     
+    def get_table_dt(self, t):
+        for dt in self.dt_actors:
+            if dt.table == t:
+                return dt
+        return None
+    
     def get_min_max(self):
         file_prefix = self.join_spec.join_name.split('/')[0]
         file = f'{CACHE_DIR}/{file_prefix}/table_col_min_max.npy'
@@ -286,15 +292,10 @@ class FactorizedSampler(object):
             table_col_min_max = np.load(file, allow_pickle=True).item()
             return table_col_min_max
         table_col_min_max = {}
-        def get_table_df(t):
-            for dt in self.dt_actors:
-                if dt.table == t:
-                    return dt.df
-            return None
 
         for table in self.sampling_tables_ordering:
             jct_actor = self.jct_actors[table]
-            df = get_table_df(table)
+            df = self.get_table_dt(table).df
             table_join_key = jct_actor.table_join_key
             # print(jct_actor.parent_join_key)
             filtered_jct = jct_actor.jct[table_join_key][jct_actor.jct[table_join_key] != -1]
@@ -307,7 +308,37 @@ class FactorizedSampler(object):
         # save table_col_min_max to file
         np.save(file, table_col_min_max)
         print(f'Saving table_col_min_max to {file}')
-        return table_col_min_max      
+        return table_col_min_max
+
+    def get_range_mask(self):
+        """Get the range mask for each column in the join."""
+        range_mask = {}
+        for table in self.sampling_tables_ordering:
+            jct_actor = self.jct_actors[table]
+            dt = self.get_table_dt(table)
+            df = dt.df      
+            table_join_key = jct_actor.table_join_key
+            filtered_jct = jct_actor.jct[table_join_key][jct_actor.jct[table_join_key] != -1]
+            joint_df = df[df[table_join_key].isin(filtered_jct)]
+
+            # 遍历 columns
+            for col in dt.sample_columns:
+                sorted_vals = np.sort(joint_df[col].dropna().unique())
+                ranges = []
+                start = sorted_vals[0]
+                prev = sorted_vals[0]
+
+                for val in sorted_vals[1:]:
+                    if val == prev + 1:
+                        prev = val
+                    else:
+                        ranges.append((start, prev))
+                        start = val
+                        prev = val
+                ranges.append((start, prev))
+                range_mask[col] = ranges
+
+        return range_mask  
 
 
 class FactorizedSamplerIterDataset(SamplerBasedIterDataset):
