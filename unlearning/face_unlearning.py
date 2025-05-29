@@ -23,11 +23,11 @@ from ar import estimators as estimators_lib
 import ar.train_utils as train_utils
 from nf import dataUtils
 from nf.face import Face, run_epoch
-from unlearning import freeze, ssd
+from unlearning import cep, freeze
 from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
-from unlearning.prune import check_sparsity, global_prune
+from unlearning.prune import check_sparsity_face, global_prune
 from unlearning.sampler import RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
 from utils.logger import HiddenPrints
@@ -518,14 +518,14 @@ class FaceUnlearning(Face):
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
-                check_sparsity(self.model)
-                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
-                check_sparsity(self.model)
+                check_sparsity_face(self.model)
+                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
+                check_sparsity_face(self.model)
                 pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':
-                check_sparsity(self.model)
+                check_sparsity_face(self.model)
                 global_prune(self.model, self.train_data, self.rate, self.prune_method)
-                check_sparsity(self.model)
+                check_sparsity_face(self.model)
                 # pplot(self.model, plot_neuron_distribution)
         # iter opration
         results = {}

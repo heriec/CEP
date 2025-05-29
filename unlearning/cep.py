@@ -1,0 +1,99 @@
+import numpy as np
+import pandas as pd
+import torch
+from torch.nn.utils import prune
+from torch import nn
+from ar import train_utils
+import torch
+
+    
+def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name):
+    # remain_dataset.sampler_distribution()
+    # split = join_name.split('-')
+    # folder_name = '-'.join([split[0], split[1], split[3]])
+
+    # distribution = np.load(f"./cache/{folder_name}/distribution_raw.npy", allow_pickle=True)
+    # dis = []
+    # for d in distribution:
+    #     d = d / np.sum(d)
+    #     d = torch.tensor(d).to(train_utils.get_device())
+    #     dis.append(d)
+
+    # distribution = np.load(f"./cache/{join_name}/distribution_raw.npy", allow_pickle=True)
+    # Qs = []
+    # weights = []
+    # for d in distribution:
+    #     d = d / np.sum(d)
+    #     d = torch.tensor(d).to(train_utils.get_device())
+    #     Qs.append(d)
+    
+    # for i, q in enumerate(Qs):
+    #     w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
+    #     w *= dis[i] > 0
+    #     weights.append(w.sum())
+    
+    # print(weights)  
+    torch.set_grad_enabled(True)
+    model.train()
+
+    remain_dataset_loader = torch.utils.data.DataLoader(remain_dataset, batch_size=100)
+    loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
+    for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):    
+        rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
+        
+        model.zero_grad()
+        log_density = model.log_prob(rxb)
+        loss = -torch.mean(log_density)
+        loss.backward()
+
+        for m in model.modules():
+            if isinstance(m, nn.Linear):
+                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+                remain_score_dict[(m, "weight")] += (grad.clone()).pow(2)
+
+        dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
+        
+        # TODO weights
+        model.zero_grad()
+        log_density = model.log_prob(dxb)
+        loss = -torch.mean(log_density)
+        loss.backward()
+
+        for m in model.modules():
+            if isinstance(m, nn.Linear):
+                grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+                deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
+
+
+        if idx > 500:
+            break
+    return deleted_score_dict, remain_score_dict
+
+
+def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, lambd=1, alpha=1, iter=False):
+    prune_number = len(DELETED_dataset_map)
+    per_ratio = ratio / prune_number
+    for name, deleted_dataset in DELETED_dataset_map.items():
+        print(name)
+        deleted_score_dict = {}
+        remain_score_dict = {}
+        for m in model.modules():
+            if isinstance(m, nn.Linear):
+                deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+                remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+        deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
+        ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
+
+def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
+    score_dict = {}
+    for k in deleted_score_dict.keys():
+        if only_deleted:
+            score_dict[k] = 1 / deleted_score_dict[k]
+        else:
+            score_dict[k] = remain_score_dict[k] / deleted_score_dict[k]
+    prune.global_unstructured(
+            parameters=score_dict.keys(),
+            pruning_method=prune.L1Unstructured,
+            amount=ratio,
+            importance_scores=score_dict,
+        )
