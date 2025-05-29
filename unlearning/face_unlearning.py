@@ -461,6 +461,7 @@ class FaceUnlearning(Face):
                         target_map=target_map,
                         target_domain_starts=domain_starts,
                         target_domain_sizes=domain_sizes,
+                        input_range=self.range_norm_mask,
                         )
             res.append(z.integrate())
 
