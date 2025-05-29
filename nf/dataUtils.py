@@ -112,11 +112,19 @@ class DataWrapper():
         if op == '=':
             l = self.GetUnNormalizedValue(col_id, val)
             r = self.GetUnNormalizedValue(col_id, val, add_one)
-        elif op == '>' or op =='>=':
+        elif op == '>':
+            val = _scale_greater(val)
+            l = self.GetUnNormalizedValue(col_id, val, add_one)
+            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)
+        elif op == ">=":
             val = _scale_greater(val)
             l = self.GetUnNormalizedValue(col_id, val)
-            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)
-        elif op == '<' or op =='<=':
+            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)      
+        elif op == '<':
+            val = _scale_less(val)
+            l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
+            r = self.GetUnNormalizedValue(col_id, val)
+        elif op =='<=':
             val = _scale_less(val)
             l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
             r = self.GetUnNormalizedValue(col_id, val, add_one)
