@@ -390,6 +390,7 @@ class ProgressiveSampling(CardEst):
             cardinality=None,
             shortcircuit=False,  # Skip sampling on wildcards?
             do_fanout_scaling=False,
+            col_p_mask=None
     ):
         super(ProgressiveSampling, self).__init__()
         torch.set_grad_enabled(False)
@@ -402,6 +403,7 @@ class ProgressiveSampling(CardEst):
         self.join_graph = join_spec.join_graph
         self.shortcircuit = shortcircuit
         self.do_fanout_scaling = do_fanout_scaling
+        self.col_p_mask = col_p_mask
         if do_fanout_scaling:
             self.num_tables = len(self.all_tables)
             print('# tables in join schema:', self.num_tables)
@@ -788,8 +790,8 @@ class ProgressiveSampling(CardEst):
 
                 # @ 阈值处理
                 # probs_i = self.threshold_probs_i(probs_i)
-                # if self.fcb is not None:
-                #     probs_i = torch.tensor(self.fcb[natural_idx], device=self.device).float() * probs_i
+                if self.col_p_mask is not None:
+                    probs_i = torch.tensor(self.col_p_mask[natural_idx], device=self.device).float() * probs_i
 
                 valid_i = valid_i_list[i]
                 if valid_i is not None:
@@ -954,7 +956,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
                  seed=False,
                  cardinality=None,
                  shortcircuit=False,
-                 do_fanout_scaling=None):
+                 do_fanout_scaling=None, col_p_mask=None):
 
         self.fact_table = fact_table
         self.base_table = fact_table.base_table
@@ -962,7 +964,7 @@ class FactorizedProgressiveSampling(ProgressiveSampling):
 
         super(FactorizedProgressiveSampling,
               self).__init__(model, fact_table, r, join_spec, device, seed,
-                             cardinality, shortcircuit, do_fanout_scaling)
+                             cardinality, shortcircuit, do_fanout_scaling, col_p_mask)
 
     def __str__(self):
         if self.num_samples:

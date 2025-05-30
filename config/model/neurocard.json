@@ -1,3 +1,4 @@
 {
-    "epochs_per_iteration": 4
+    "epochs_per_iteration": 4,
+    "col_mask": false
 }

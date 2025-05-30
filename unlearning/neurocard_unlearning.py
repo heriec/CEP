@@ -363,6 +363,35 @@ class NeuroCardUnlearning(NeuroCard):
                 factorize_fanouts=self.factorize_fanouts)
 
         return join_spec, join_iter_remain_dataset, table
+    
+    def get_fcb(self, join_iter_dataset, table_cols_domains):
+        fcbs = []
+        jid = join_iter_dataset.join_iter_dataset if self.factorize else join_iter_dataset
+        def insertNan(vs):
+            if not pd.isnull(vs[0]):
+                if vs.dtype == np.dtype('object'):
+                    vs = np.insert(vs, 0, np.nan)
+                else:
+                    vs = np.insert(vs.astype(np.float64, copy=False), 0, np.nan)
+            return vs
+        fact_idx = 0
+        for i, (ft_columns, ft_columns_type) in enumerate(zip(jid.combined_columns, jid.combined_columns_types)):
+            if self.factorize and ft_columns in join_iter_dataset.fact_col_mapping:
+                for fact_col in join_iter_dataset.fact_col_mapping[ft_columns]:
+                    fcbs.append(np.ones(fact_col.distribution_size, dtype=bool))
+                    # TODO : 这里需要处理fact_col的分布 暂时不知道如何处理
+                    fact_idx += 1
+            elif ft_columns.name.startswith('__'):
+                fcbs.append(np.ones(ft_columns.distribution_size, dtype=bool))
+                fact_idx += 1
+            else:
+                c_name, remain_vs, full_vs = table_cols_domains[i]
+                remain_vs = insertNan(remain_vs)
+                fcb = np.isin(full_vs, remain_vs)
+                fcb[0] = True
+                fcbs.append(fcb)
+                fact_idx += 1
+        return fcbs
 
     def evaluate(self, num_queries, estimators=None):
         model = self.model
@@ -638,6 +667,10 @@ class NeuroCardUnlearning(NeuroCard):
                                 do_fanout_scaling=False):
         estimators = []
         dropout = self.dropout or self.per_row_dropout
+        if self.col_mask:
+            col_p_mask = self.get_fcb(train_data, self.table_cols_domains)
+        else:
+            col_p_mask = None
         for n in self.eval_psamples:
             if self.factorize:
                 estimators.append(
@@ -649,7 +682,8 @@ class NeuroCardUnlearning(NeuroCard):
                         device=train_utils.get_device(),
                         shortcircuit=dropout,
                         cardinality=self.cardinality,
-                        do_fanout_scaling=do_fanout_scaling))
+                        do_fanout_scaling=do_fanout_scaling,
+                        col_p_mask=col_p_mask))
             else:
                 estimators.append(
                     estimators_lib.ProgressiveSampling(
@@ -660,7 +694,8 @@ class NeuroCardUnlearning(NeuroCard):
                         device=train_utils.get_device(),
                         shortcircuit=dropout,
                         cardinality=self.cardinality,
-                        do_fanout_scaling=do_fanout_scaling))
+                        do_fanout_scaling=do_fanout_scaling,
+                        col_p_mask=col_p_mask))
         return estimators
 
     def save_checkpoint(self, tmp_checkpoint_dir):
