@@ -25,8 +25,8 @@ def completeColumns(table, columns, operators, vals):
     return cs, os, vs
 
 class DataWrapper():
-    def __init__(self, data, table_col_min_max, mean, std, do_discretize=False):
-        
+    def __init__(self, data, table_col_min_max, range_mask, mean, std, do_discretize=False):
+
         self.data = data
         self.mean = mean
         self.std = std
@@ -49,7 +49,40 @@ class DataWrapper():
         # self.delta = deltas[self.dataset_name]
         self.delta = np.ones(self.dim)
 
-    
+        self.makeColRangeOffset(range_mask)
+
+    def makeColRangeOffset(self, range_mask):
+        domain_sizes = [0] * self.dim
+        offsets = [0] * self.dim
+        rms = []
+        domain_raw_sizes = []
+        domain_starts = []
+        for i, col in enumerate(self.columns):
+            rm = range_mask[col.name.replace(':', '.')]
+            domain_sizes[i] = sum(end - start + 1 for start, end in rm)
+            offset = np.cumsum([0] + [b - a + 1 for a, b in rm[:-1]])
+            offsets[i] = offset
+            rms.append(rm)
+            domain_raw_sizes.append(self.Maxs[i] - self.Mins[i] + 1)
+            domain_starts.append(self.Mins[i])
+        self.offsets = offsets
+        self.domain_sizes = domain_sizes
+        self.rms = rms
+        self.domain_raw_sizes = domain_raw_sizes
+        self.domain_starts = domain_starts
+
+    def pruneInput(self, series, i):
+        range_mask = self.rms[i]
+        offset = self.offsets[i]
+        domain_size = self.domain_sizes[i]
+        domain_raw_size = self.domain_raw_sizes[i]
+        domain_start = self.Mins[i]
+        mapped_series = series.copy()
+        for j, (a, b) in enumerate(range_mask):
+            mask = (series >= a) & (series <= b + 1)
+            mapped_series[mask] = ((series[mask] - a + offset[j]) / domain_size * domain_raw_size) + domain_start
+        return mapped_series
+
     def getColID(self, col):
         return self.colMap[col if isinstance(col, str) else col.name]
         
@@ -57,6 +90,18 @@ class DataWrapper():
     def GetUnNormalizedValue(self, col_id, val, add_one=0):
         if not self.do_discretize:
             val += add_one
+
+            # @+++
+            flag = False
+            for j, (a, b) in enumerate(self.rms[col_id]):
+                if val < a:
+                    val = a
+                if (val >= a) & (val <= b + 1):
+                    val = ((val - a + self.offsets[col_id][j]) / self.domain_sizes[col_id] * self.domain_raw_sizes[col_id]) + self.Mins[col_id]
+                    flag = True
+                    break
+            if not flag:
+                val = self.Maxs[col_id] + add_one
             U = self.mean
             S = self.std
             if self.columns[col_id].name.startswith('__in_'):
@@ -81,16 +126,15 @@ class DataWrapper():
         S = self.std
         if self.columns[col_id].name.startswith('__in_'):
             return val
-        ret = (val - U[col_id])/S[col_id]
+        ret = (val - U[col_id]) / S[col_id]
         return ret
-
-
 
     def GetLegalRange(self, col, op, val):
         """ legal range for a column """
-        col_id = self.getColID(col)        
+        col_id = self.getColID(col)
         add_one = self.delta[col_id]
         # important: 对 val 的范围进行处理
+
         def _scale_less(val):
             """ 小于号的处理"""
             if val < self.Mins[col_id]:
@@ -99,7 +143,7 @@ class DataWrapper():
             if val > self.Maxs[col_id]:
                 val = self.Maxs[col_id]
             return val
-        
+
         def _scale_greater(val):
             """ 大于号的处理"""
             if val < self.Mins[col_id]:
@@ -119,12 +163,12 @@ class DataWrapper():
         elif op == ">=":
             val = _scale_greater(val)
             l = self.GetUnNormalizedValue(col_id, val)
-            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)      
+            r = self.GetUnNormalizedValue(col_id, self.Maxs[col_id], add_one)
         elif op == '<':
             val = _scale_less(val)
             l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
             r = self.GetUnNormalizedValue(col_id, val)
-        elif op =='<=':
+        elif op == '<=':
             val = _scale_less(val)
             l = self.GetUnNormalizedValue(col_id, self.Mins[col_id])
             r = self.GetUnNormalizedValue(col_id, val, add_one)
@@ -136,15 +180,12 @@ class DataWrapper():
             l = self.GetUnNormalizedValue(col_id, l_val)
             r = self.GetUnNormalizedValue(col_id, r_val, add_one)
 
-        return [l,r]
-    
-    
-    
+        return [l, r]
+
     def getLegalRangeQuery(self, query):
         """legal range for a query"""
         cols, ops, vals = query
         cols, ops, vals = completeColumns(self, cols, ops, vals)
-        
 
         legal_list = [[0., 1.]] * len(vals)
         i = 0
@@ -157,11 +198,26 @@ class DataWrapper():
             i = i + 1
         return legal_list
 
-    
-    def getLegalRangeNQuery(self, queries):
+    def getLegalRangeNQuery(self, queries, oracle_cards, unlearning_cards=None):
         """ legal ranges for N queries"""
-        return [self.getLegalRangeQuery(query) for query in queries]
-    
+        qs, o_cards, u_cards = [], [], []
+        for i, query in enumerate(queries):
+            q = self.getLegalRangeQuery(query)
+            flag = True
+            for l, r in q:
+                if l > r:
+                    raise ValueError(f"Invalid range {l} >= {r} for query {query}")
+                elif l == r:
+                    print(f"Warning: Range {l} == {r} for query {query}, this may lead to no results. remove this query {i}")
+                    flag = False
+                    break
+            if flag:
+                qs.append(q)
+                o_cards.append(oracle_cards[i])
+                if unlearning_cards is not None:
+                    u_cards.append(unlearning_cards[i])
+        return qs, o_cards, u_cards
+
     def normalizeRangeMask(self, range_mask):
         range_norm_mask = []
 

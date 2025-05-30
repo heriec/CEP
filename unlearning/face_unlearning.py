@@ -106,7 +106,8 @@ class FaceUnlearning(Face):
                         remain_tables, DELETED, self.full_data)
                     self.remain_tables = remain_tables
 
-                    self.mean, self.std = self.LoadFullDatasetMeanStd(join_spec)
+                    # self.mean, self.std = self.LoadFullDatasetMeanStd(join_spec)
+                    self.mean, self.std = join_iter_remain_dataset.get_mean_and_std()
 
                     self.train_data = join_iter_remain_dataset
                     join_iter_remain_dataset.set_mean_and_std(self.mean, self.std)
@@ -202,16 +203,13 @@ class FaceUnlearning(Face):
                 print(f'Table col {t} min:', min_max['min'])
                 print(f'Table col {t} max:', min_max['max'])
 
-            dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=self.do_discretize)
-            legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
+            range_mask = self.train_data.sampler.get_range_mask()
+            dw = dataUtils.DataWrapper(self.table, table_col_min_max, range_mask, self.mean, self.std, do_discretize=self.do_discretize)
+            legal_lists, self.oracle_cards, self.unlearning_cards = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards, self.unlearning_cards)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
+            self.train_data.setRangeOffsetFn(dw.pruneInput)
 
-            if self.domain_informed_correction:
-                range_mask = self.train_data.sampler.get_range_mask()
-                self.range_norm_mask = dw.normalizeRangeMask(range_mask)
-            else:
-                self.range_norm_mask = None
             self.dw = dw
 
         if config['__gpu'] == 0:
@@ -431,7 +429,7 @@ class FaceUnlearning(Face):
         return target_map, domain_starts, domain_sizes
 
     def evaluate(self, num_queries, num_iterations=3, alpha=0.5, beta=0.5):
-        num_queries = min(len(self.loaded_queries), num_queries)
+        num_queries = min(self.legal_tensors.size(0), num_queries)
         model = self.model
         model.eval()
         if torch.cuda.is_available():
@@ -467,7 +465,6 @@ class FaceUnlearning(Face):
                         target_map=target_map,
                         target_domain_starts=domain_starts,
                         target_domain_sizes=domain_sizes,
-                        input_range=self.range_norm_mask,
                         )
             res.append(z.integrate())
 

@@ -225,11 +225,13 @@ class SamplerBasedIterDataset(IterableDataset):
             bin_size = 1.0
             noise = np.random.uniform(0, bin_size, size=self.buffer.shape)
             self.buffer = self.buffer + noise
+            self.pruneDomains()
 
             for i in range(len(self.columns_in_join())):
                 if self.combined_columns_types[i] == TYPE_INDICATOR:
                     continue
-                self.buffer[:, i] = (self.buffer[:, i] - self.mean[i])/self.std[i]
+                self.buffer[:, i] = (self.buffer[:, i] - self.mean[i]) / self.std[i]
+
     def get_mean_and_std(self):
         """Returns the mean and std of the sampled data."""
         file_prefix = self.join_spec.join_name.split('/')[0]
@@ -259,11 +261,17 @@ class SamplerBasedIterDataset(IterableDataset):
         self.mean = _mean
         self.std = _std
         return _mean, _std
-    
     def set_mean_and_std(self, mean, std):
         """Sets the mean and std of the sampled data."""
         self.mean = mean
         self.std = std
+
+    def setRangeOffsetFn(self, fn):
+        self.rangeOffsetFn = fn
+
+    def pruneDomains(self):
+        for i in range(len(self.columns_in_join())):
+            self.buffer[:, i] = self.rangeOffsetFn(self.buffer[:, i], i)
 
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:
