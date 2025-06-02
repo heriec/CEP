@@ -106,8 +106,8 @@ class FaceUnlearning(Face):
                         remain_tables, DELETED, self.full_data)
                     self.remain_tables = remain_tables
 
-                    # self.mean, self.std = self.LoadFullDatasetMeanStd(join_spec)
-                    self.mean, self.std = join_iter_remain_dataset.get_mean_and_std()
+                    self.mean, self.std = self.LoadFullDatasetMeanStd(join_spec)
+                    # self.mean, self.std = join_iter_remain_dataset.get_mean_and_std()
 
                     self.train_data = join_iter_remain_dataset
                     join_iter_remain_dataset.set_mean_and_std(self.mean, self.std)
@@ -525,7 +525,7 @@ class FaceUnlearning(Face):
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity_face(self.model)
-                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
+                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
                 check_sparsity_face(self.model)
                 pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':
