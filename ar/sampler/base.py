@@ -270,8 +270,9 @@ class SamplerBasedIterDataset(IterableDataset):
         self.rangeOffsetFn = fn
 
     def pruneDomains(self):
-        for i in range(len(self.columns_in_join())):
-            self.buffer[:, i] = self.rangeOffsetFn(self.buffer[:, i], i)
+        if hasattr(self, 'rangeOffsetFn'):
+            for i in range(len(self.columns_in_join())):
+                self.buffer[:, i] = self.rangeOffsetFn(self.buffer[:, i], i)
 
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:

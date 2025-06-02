@@ -25,7 +25,7 @@ def completeColumns(table, columns, operators, vals):
     return cs, os, vs
 
 class DataWrapper():
-    def __init__(self, data, table_col_min_max, range_mask, mean, std, do_discretize=False):
+    def __init__(self, data, table_col_min_max, mean, std, do_discretize=False, range_mask=None):
 
         self.data = data
         self.mean = mean
@@ -49,9 +49,12 @@ class DataWrapper():
         # self.delta = deltas[self.dataset_name]
         self.delta = np.ones(self.dim)
 
-        self.makeColRangeOffset(range_mask)
+        self.is_range_mask = False
+        if range_mask is not None:
+            self.makeColRangeOffset(range_mask)
 
     def makeColRangeOffset(self, range_mask):
+        self.is_range_mask = True
         domain_sizes = [0] * self.dim
         offsets = [0] * self.dim
         rms = []
@@ -72,6 +75,8 @@ class DataWrapper():
         self.domain_starts = domain_starts
 
     def pruneInput(self, series, i):
+        if not self.is_range_mask:
+            return series
         range_mask = self.rms[i]
         offset = self.offsets[i]
         domain_size = self.domain_sizes[i]
@@ -92,16 +97,17 @@ class DataWrapper():
             val += add_one
 
             # @+++
-            flag = False
-            for j, (a, b) in enumerate(self.rms[col_id]):
-                if val < a:
-                    val = a
-                if (val >= a) & (val <= b + 1):
-                    val = ((val - a + self.offsets[col_id][j]) / self.domain_sizes[col_id] * self.domain_raw_sizes[col_id]) + self.Mins[col_id]
-                    flag = True
-                    break
-            if not flag:
-                val = self.Maxs[col_id] + add_one
+            if self.is_range_mask:
+                flag = False
+                for j, (a, b) in enumerate(self.rms[col_id]):
+                    if val < a:
+                        val = a
+                    if (val >= a) & (val <= b + 1):
+                        val = ((val - a + self.offsets[col_id][j]) / self.domain_sizes[col_id] * self.domain_raw_sizes[col_id]) + self.Mins[col_id]
+                        flag = True
+                        break
+                if not flag:
+                    val = self.Maxs[col_id] + add_one
             U = self.mean
             S = self.std
             if self.columns[col_id].name.startswith('__in_'):

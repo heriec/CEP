@@ -203,8 +203,10 @@ class FaceUnlearning(Face):
                 print(f'Table col {t} min:', min_max['min'])
                 print(f'Table col {t} max:', min_max['max'])
 
-            range_mask = self.train_data.sampler.get_range_mask()
-            dw = dataUtils.DataWrapper(self.table, table_col_min_max, range_mask, self.mean, self.std, do_discretize=self.do_discretize)
+            range_mask = None
+            if self.domain_prune:
+                range_mask = self.train_data.sampler.get_range_mask()
+            dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=self.do_discretize, range_mask=range_mask)
             legal_lists, self.oracle_cards, self.unlearning_cards = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards, self.unlearning_cards)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
