@@ -244,7 +244,7 @@ Flow(
           )
           (1): PiecewiseRationalQuadraticCouplingTransform(
             (transform_net): ResidualNet(
-              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (initial_layer): Linear(in_features=4, out_features=64, bias=True)
               (blocks): ModuleList(
                 (0): ResidualBlock(
                   (linear_layers): ModuleList(
@@ -261,7 +261,7 @@ Flow(
                   (dropout): Dropout(p=0, inplace=False)
                 )
               )
-              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+              (final_layer): Linear(in_features=64, out_features=92, bias=True)
             )
             (unconditional_transform): PiecewiseRationalQuadraticCDF()
           )
@@ -277,7 +277,7 @@ Flow(
           )
           (1): PiecewiseRationalQuadraticCouplingTransform(
             (transform_net): ResidualNet(
-              (initial_layer): Linear(in_features=3, out_features=64, bias=True)
+              (initial_layer): Linear(in_features=4, out_features=64, bias=True)
               (blocks): ModuleList(
                 (0): ResidualBlock(
                   (linear_layers): ModuleList(
@@ -294,7 +294,7 @@ Flow(
                   (dropout): Dropout(p=0, inplace=False)
                 )
               )
-              (final_layer): Linear(in_features=64, out_features=46, bias=True)
+              (final_layer): Linear(in_features=64, out_features=92, bias=True)
             )
             (unconditional_transform): PiecewiseRationalQuadraticCDF()
           )
@@ -310,7 +310,7 @@ Flow(
           )
           (1): PiecewiseRationalQuadraticCouplingTransform(
             (transform_net): ResidualNet(
-              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (initial_layer): Linear(in_features=4, out_features=64, bias=True)
               (blocks): ModuleList(
                 (0): ResidualBlock(
                   (linear_layers): ModuleList(
@@ -327,7 +327,7 @@ Flow(
                   (dropout): Dropout(p=0, inplace=False)
                 )
               )
-              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+              (final_layer): Linear(in_features=64, out_features=92, bias=True)
             )
             (unconditional_transform): PiecewiseRationalQuadraticCDF()
           )
@@ -343,7 +343,7 @@ Flow(
           )
           (1): PiecewiseRationalQuadraticCouplingTransform(
             (transform_net): ResidualNet(
-              (initial_layer): Linear(in_features=3, out_features=64, bias=True)
+              (initial_layer): Linear(in_features=4, out_features=64, bias=True)
               (blocks): ModuleList(
                 (0): ResidualBlock(
                   (linear_layers): ModuleList(
@@ -360,7 +360,7 @@ Flow(
                   (dropout): Dropout(p=0, inplace=False)
                 )
               )
-              (final_layer): Linear(in_features=64, out_features=46, bias=True)
+              (final_layer): Linear(in_features=64, out_features=92, bias=True)
             )
             (unconditional_transform): PiecewiseRationalQuadraticCDF()
           )
@@ -376,7 +376,7 @@ Flow(
           )
           (1): PiecewiseRationalQuadraticCouplingTransform(
             (transform_net): ResidualNet(
-              (initial_layer): Linear(in_features=2, out_features=64, bias=True)
+              (initial_layer): Linear(in_features=4, out_features=64, bias=True)
               (blocks): ModuleList(
                 (0): ResidualBlock(
                   (linear_layers): ModuleList(
@@ -393,7 +393,7 @@ Flow(
                   (dropout): Dropout(p=0, inplace=False)
                 )
               )
-              (final_layer): Linear(in_features=64, out_features=69, bias=True)
+              (final_layer): Linear(in_features=64, out_features=92, bias=True)
             )
             (unconditional_transform): PiecewiseRationalQuadraticCDF()
           )
