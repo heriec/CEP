@@ -15,5 +15,5 @@
     "cube_sample_num": 4,
     "join_how": "inner",
     "use_batch_norm": false,
-    "domain_prune": false
+    "domain_prune": true
 }
