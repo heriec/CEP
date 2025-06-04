@@ -97,3 +97,60 @@ def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
             amount=ratio,
             importance_scores=score_dict,
         )
+
+
+def global_prune(model, dataloader, ratio):
+    iteration_number = 100
+    each_ratio = 1 - (1 - ratio) ** (1 / iteration_number)
+    for j in range(iteration_number):
+        score_dict = opt_iter_grad_score(model, dataloader)
+        prune.global_unstructured(
+            parameters=score_dict.keys(),
+            pruning_method=prune.L1Unstructured,
+            amount=each_ratio,
+            importance_scores=score_dict,
+        )
+
+
+def opt_iter_grad_score(model, dataloader):
+    @torch.no_grad()
+    def linearize(model):
+        signs = {}
+        for name, param in model.state_dict().items():
+            signs[name] = torch.sign(param)
+            # param.abs_()
+        return signs
+
+    @torch.no_grad()
+    def nonlinearize(model, signs):
+        # model.float()
+        for name, param in model.state_dict().items():
+            param.mul_(signs[name])
+    torch.set_grad_enabled(True)
+    signs = linearize(model)
+    opt = torch.optim.Adam(list(model.parameters()), 0.005)
+    model.train()
+    score_dict = {}
+
+    loader = torch.utils.data.DataLoader(dataloader, batch_size=100)
+    # xb = next(iter(loader))
+    for idx, xb in enumerate(loader):
+        xb = xb.float().to(train_utils.get_device(), non_blocking=True)
+        log_density = model.log_prob(xb)
+        loss = -torch.mean(log_density)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        print(f"idx: {idx}, loss: {loss.item()}")
+
+        if idx > 5:
+            break
+
+    for m in model.modules():
+        if isinstance(m, nn.Linear):
+            # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
+            grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
+            score_dict[(m, "weight")] = (grad).abs()
+    model.zero_grad()
+    nonlinearize(model, signs)
+    return score_dict
