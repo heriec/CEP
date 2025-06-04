@@ -44,7 +44,6 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
         w *= dis[i] > 0
         weights.append(w.sum())
-        # weights.append(1 + torch.nn.functional.softplus(w.sum()))
     
     print(weights)  
     torch.set_grad_enabled(True)
