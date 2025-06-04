@@ -277,6 +277,37 @@ class SamplerBasedIterDataset(IterableDataset):
             for i in range(len(self.columns_in_join())):
                 self.buffer[:, i] = self.rangeOffsetFn(self.buffer[:, i], i)
 
+    def get_order_mins(self):
+        col_min_max = self.sampler.get_min_max()
+        order_min = []
+        for col in self.sampler.all_columns:
+            cur_min_max = col_min_max[col]
+            order_min.append(cur_min_max['min'])
+        return order_min
+        
+    def sampler_distribution(self, do_discretize=False):
+        self.sampler.distribution_sample = 100000
+        self._sample_batch(do_discretize, False)
+
+        data = self.buffer
+        col_min_max = self.sampler.get_min_max()
+
+        self.distribution = []
+        for i, col in enumerate(self.sampler.all_columns):
+            cur_min_max = col_min_max[col]
+            domain_size = int(cur_min_max['max'] - cur_min_max['min'] + 1)
+            column_values = data[:, i] - cur_min_max['min']
+            counts = np.bincount(column_values.astype(int), minlength=domain_size)
+            self.distribution.append(counts)
+        self.sampler.distribution_sample = None
+        self.save_distribution_to_file()
+        self.pointer = self.sample_batch_size
+
+    def save_distribution_to_file(self):
+        file_prefix = self.join_spec.join_name.split('/')[0]
+        np.save(f'{CACHE_DIR}/{file_prefix}/distribution_raw_no_discretize.npy', self.distribution)
+        self.save_distribution = False
+
     def get_next(self, do_discretize=True):
         if self.pointer >= self.sample_batch_size:
             self._sample_batch(do_discretize, self.do_normalizing)
