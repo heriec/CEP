@@ -529,7 +529,7 @@ class FaceUnlearning(Face):
                 check_sparsity_face(self.model)
                 cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
                 check_sparsity_face(self.model)
-                pplot(self.model, plot_neuron_distribution)
+                # pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':
                 check_sparsity_face(self.model)
                 global_prune(self.model, self.train_data, self.rate, self.prune_method)
