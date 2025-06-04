@@ -43,7 +43,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     for i, q in enumerate(Qs):
         w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
         w *= dis[i] > 0
-        weights.append(w.sum())
+        weights.append(w)
     
     print(weights)  
     torch.set_grad_enabled(True)
@@ -60,13 +60,9 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         loss = model.nll(rxbhat, rxb).mean()
         loss.backward()
 
-        # weights = []
-        # for i in range(model.nin):
-        #     Q = torch.bincount(rxb[:, i].to(torch.long), minlength=len(distribution[i])).to(torch.float32)
-        #     Q = Q / torch.sum(Q)
-        #     w = (torch.abs(dis[i] - Q) + 1e-10) / (Q + 1e-10)
-        #     w *= dis[i] > 0
-        #     weights.append(w.sum())
+        cur_weights = []
+        for i in range(model.nin):
+            cur_weights.append(weights[i][rxb[:, i].long()])
 
         for m in model.modules():
             if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
@@ -78,7 +74,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
             model.update_masks()
         model.zero_grad()
         dxbhat = model(dxb)
-        loss = model.nll(dxbhat, dxb, weights=weights).mean()
+        loss = model.nll(dxbhat, dxb, weights=cur_weights).mean()
         loss.backward()
 
         for m in model.modules():

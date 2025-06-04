@@ -8,31 +8,33 @@ import torch
 
     
 def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name):
-    # remain_dataset.sampler_distribution()
-    # split = join_name.split('-')
-    # folder_name = '-'.join([split[0], split[1], split[3]])
+    mean, std = remain_dataset.mean, remain_dataset.std
+    remain_dataset.sampler_distribution()
+    mins = remain_dataset.get_order_mins()
+    split = join_name.split('-')
+    folder_name = '-'.join([split[0], split[1], split[3]])
 
-    # distribution = np.load(f"./cache/{folder_name}/distribution_raw.npy", allow_pickle=True)
-    # dis = []
-    # for d in distribution:
-    #     d = d / np.sum(d)
-    #     d = torch.tensor(d).to(train_utils.get_device())
-    #     dis.append(d)
+    distribution = np.load(f"./cache/{folder_name}/distribution_raw_no_discretize.npy", allow_pickle=True)
+    dis = []
+    for d in distribution:
+        d = d / np.sum(d)
+        d = torch.tensor(d).to(train_utils.get_device())
+        dis.append(d)
 
-    # distribution = np.load(f"./cache/{join_name}/distribution_raw.npy", allow_pickle=True)
-    # Qs = []
-    # weights = []
-    # for d in distribution:
-    #     d = d / np.sum(d)
-    #     d = torch.tensor(d).to(train_utils.get_device())
-    #     Qs.append(d)
+    distribution = np.load(f"./cache/{join_name}/distribution_raw_no_discretize.npy", allow_pickle=True)
+    Qs = []
+    weights = []
+    for d in distribution:
+        d = d / np.sum(d)
+        d = torch.tensor(d).to(train_utils.get_device())
+        Qs.append(d)
     
-    # for i, q in enumerate(Qs):
-    #     w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
-    #     w *= dis[i] > 0
-    #     weights.append(w.sum())
+    for i, q in enumerate(Qs):
+        w = (torch.abs(dis[i] - q) + 1e-10) / (q + 1e-10)
+        w *= dis[i] > 0
+        weights.append(w)
     
-    # print(weights)  
+    print(weights)  
     torch.set_grad_enabled(True)
     model.train()
 
@@ -40,7 +42,12 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
     for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):    
         rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
-        
+
+        cur_weights = torch.zeros_like(dxb, dtype=torch.float32, device=train_utils.get_device())
+        for i in range(rxb.size(1)):
+            xb_ = (rxb[:, i] * std[i] + mean[i]- mins[i]).to(torch.long)
+            cur_weights[:, i] = weights[i][xb_]
+        cur_weights = cur_weights.sum(dim=1)
         model.zero_grad()
         log_density = model.log_prob(rxb)
         loss = -torch.mean(log_density)
@@ -53,9 +60,10 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
 
         dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
         
-        # TODO weights
         model.zero_grad()
+
         log_density = model.log_prob(dxb)
+        loss = loss * cur_weights
         loss = -torch.mean(log_density)
         loss.backward()
 
@@ -70,11 +78,15 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     return deleted_score_dict, remain_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, lambd=1, alpha=1, iter=False):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, pruneInput, lambd=1, alpha=1, iter=False):
     prune_number = len(DELETED_dataset_map)
     per_ratio = ratio / prune_number
+    remain_dataset.setRangeOffsetFn(pruneInput)
+    
+    # global_prune(model, remain_dataset, ratio)
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
+        deleted_dataset.setRangeOffsetFn(pruneInput)
         deleted_score_dict = {}
         remain_score_dict = {}
         for m in model.modules():
