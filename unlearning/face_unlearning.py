@@ -486,8 +486,10 @@ class FaceUnlearning(Face):
         numerator = res - np.array(self.oracle_cards)
         denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
         mask = denominator != 0
-        cumi = numerator[mask] / denominator[mask]
-        results[est + '_cumi'] = np.mean(cumi)
+        cumi = numerator.astype(np.float64)
+        cumi[~mask] = 1.0
+        cumi[mask] = cumi[mask] / denominator[mask]
+        results[str(est) + '_cumi'] = np.mean(cumi)
 
         df = pd.DataFrame({
             # 'dur_ms': pd.Series(est.query_dur_ms),

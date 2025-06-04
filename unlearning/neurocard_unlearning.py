@@ -437,7 +437,9 @@ class NeuroCardUnlearning(NeuroCard):
                 numerator = np.array(est.est_cards) - np.array(self.oracle_cards)
                 denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
                 mask = denominator != 0
-                cumi = numerator[mask] / denominator[mask]
+                cumi = numerator.astype(np.float64)
+                cumi[~mask] = 1.0
+                cumi[mask] = cumi[mask] / denominator[mask]
                 results[str(est) + '_cumi'] = np.mean(cumi)
                 est.report()
 
