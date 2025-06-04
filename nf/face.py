@@ -257,6 +257,9 @@ class Face(tune.Trainable):
 
                 self.mean, self.std = join_iter_dataset.get_mean_and_std()
 
+                # @++ for ssd
+                join_iter_dataset.sampler_distribution()
+
                 self.join_spec = join_spec
                 self.train_data = join_iter_dataset
                 self.loader = loader
@@ -364,7 +367,7 @@ class Face(tune.Trainable):
 
             dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=False)
             self.dw = dw
-            legal_lists = dw.getLegalRangeNQuery(self.loaded_queries)
+            legal_lists = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
 
