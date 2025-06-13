@@ -195,17 +195,17 @@ class FaceUnlearning(Face):
             我们范围裁剪怎么处理？
             
             """
+            range_mask = None
             if self.ul_method == 'retrain':
                 table_col_min_max = self.train_data.sampler.get_min_max()
             else:
                 table_col_min_max = self.LoadFullDatasetMinMax(self.join_spec)
+                if self.domain_prune:
+                    range_mask = self.train_data.sampler.get_range_mask()
             for t, min_max in table_col_min_max.items():
                 print(f'Table col {t} min:', min_max['min'])
                 print(f'Table col {t} max:', min_max['max'])
 
-            range_mask = None
-            if self.domain_prune:
-                range_mask = self.train_data.sampler.get_range_mask()
             dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=self.do_discretize, range_mask=range_mask)
             legal_lists, self.oracle_cards, self.unlearning_cards = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards, self.unlearning_cards)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
