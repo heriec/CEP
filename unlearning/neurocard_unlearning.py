@@ -437,10 +437,12 @@ class NeuroCardUnlearning(NeuroCard):
                 numerator = np.array(est.est_cards) - np.array(self.oracle_cards)
                 denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
                 mask = denominator != 0
-                cumi = numerator.astype(np.float64)
-                cumi[~mask] = 1.0
-                cumi[mask] = cumi[mask] / denominator[mask]
-                results[str(est) + '_cumi'] = np.mean(cumi)
+                cuim = numerator.astype(np.float64)
+                cuim[~mask] = 1.0
+                cuim[mask] = cuim[mask] / denominator[mask]
+                results['cuim'] = cuim
+                results[str(est) + 'mae_cuim'] = np.mean(np.abs(cuim - 1))
+                results[str(est) + 'cuim_<0'] = np.sum(cuim < 0) / len(cuim)
                 est.report()
 
                 df = pd.DataFrame({
@@ -449,7 +451,7 @@ class NeuroCardUnlearning(NeuroCard):
                     'true_cards': pd.Series(est.true_cards),
                     'est_cards': pd.Series(est.est_cards),
                     'before_cards': pd.Series(self.oracle_cards),
-                    'cumi': pd.Series(cumi)
+                    'cuim': pd.Series(cuim)
                 })
                 # series = pd.Series(est.query_dur_ms)
                 print(df.describe())
