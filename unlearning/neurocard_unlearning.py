@@ -765,9 +765,7 @@ class NeuroCardUnlearning(NeuroCard):
         return {'path': PATH}
 
     def save_result_json(self, returns, eval=False):
-        result_file = f"result__{self.ul_method}_{self.epochs}.json"
-        if eval:
-            result_file = f"eval__{result_file}"
+        result_file = self.get_method_name(eval=eval)
         result_path = os.path.join(
             common.CACHE_DIR, self.join_spec.join_name, result_file)
         pre_results = {}
@@ -778,3 +776,14 @@ class NeuroCardUnlearning(NeuroCard):
         pre_results[self.epoch] = returns
         with open(result_path, "w") as f:
             json.dump(pre_results, f, indent=4)
+
+
+    def get_method_name(self, eval=False):
+        """Returns the method name."""
+        name = f"result__{self.ul_method}_{self.epochs}_{self.dataset}"
+        if self.domain_prune:
+            name += "_domain_prune"
+        if eval:
+            name = f"eval__{name}"
+        name += '.json'
+        return name
