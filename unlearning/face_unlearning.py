@@ -24,7 +24,6 @@ import ar.train_utils as train_utils
 from nf import dataUtils
 from nf.face import Face, run_epoch
 from unlearning import cep, freeze
-from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity_face, global_prune

@@ -5,5 +5,5 @@
     "init_full_data_sampler": false,
     "init_remain_data_sampler": false,
     "init_deleted_data_sampler": false,
-    "restructure": false
+    "domain_prune": false
 }

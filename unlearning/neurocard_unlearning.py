@@ -280,7 +280,7 @@ class NeuroCardUnlearning(NeuroCard):
             load_samples=self._load_samples)
 
         # @ fanout列inject 把 full_data的set值注入
-        # 如果不需要 restructure 就需要之前的分布才能读取模型
+        # 如果不需要 domain_prune 就需要之前的分布才能读取模型
         join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
         for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
             vs = ft_columns.all_distinct_values
@@ -489,7 +489,7 @@ class NeuroCardUnlearning(NeuroCard):
                 global_prune(self.model, self.train_data, self.rate, self.prune_method)
                 check_sparsity(self.model)
                 # pplot(self.model, plot_neuron_distribution)
-            if self.restructure:
+            if self.domain_prune:
                 self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size, factorize=self.factorize)
                 self.model = self.model.to(train_utils.get_device())
                 self.MakeOptimizer(self.model)

@@ -62,5 +62,5 @@
     "num_orderings": 1,
     "num_dmol": 0,
     "init_full_data_sampler": true,
-    "restructure": true
+    "domain_prune": true
 }
