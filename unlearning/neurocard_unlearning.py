@@ -440,7 +440,7 @@ class NeuroCardUnlearning(NeuroCard):
                 cuim = numerator.astype(np.float64)
                 cuim[~mask] = 1.0
                 cuim[mask] = cuim[mask] / denominator[mask]
-                results['cuim'] = cuim
+                results['cuim'] = [float(item) for item in cuim]
                 results[str(est) + 'mae_cuim'] = np.mean(np.abs(cuim - 1))
                 results[str(est) + 'cuim_<0'] = np.sum(cuim < 0) / len(cuim)
                 est.report()
