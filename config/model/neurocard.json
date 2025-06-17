@@ -1,5 +1,5 @@
 {
-    "model": "neurocard",
+    "model_name": "neurocard",
     "epochs_per_iteration": 1,
     "col_mask": false
 }
