@@ -531,6 +531,9 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
         return self.buffer[i]
 
     def sampler_distribution(self):
+        file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
+        if os.path.exists(f'{CACHE_DIR}/{file_prefix}/distribution_raw.npy'):
+            return
         # for i in range(300):
         self.join_iter_dataset.sampler.distribution_sample = 100000
         self.join_iter_dataset._sample_batch()
