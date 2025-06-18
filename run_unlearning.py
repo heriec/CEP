@@ -76,12 +76,14 @@ if __name__ == '__main__':
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
             name = f'{experiment_name}-{method}'
+            eval_config = load_eval_config(method, {}) if args.eval else {}
             experiments[name] = {
                 **tune_config,
                 'config': {
                     **cur_config,
                     **load_model_config(args.model),
                     **load_unlearning_config(method, args.model, {}),
+                    **eval_config,
                     **single_addition_config(name, num_gpus, num_cpus)
                 },
             }
