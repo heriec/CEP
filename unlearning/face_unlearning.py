@@ -52,7 +52,7 @@ class FaceUnlearning(Face):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        wandb_project = 'face-unlearning-job-light'
+        wandb_project = 'job-light-face'
         run = wandb.init(name=os.path.basename(
             self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
             sync_tensorboard=True,
@@ -485,12 +485,13 @@ class FaceUnlearning(Face):
         numerator = res - np.array(self.oracle_cards)
         denominator = np.array(self.unlearning_cards) - np.array(self.oracle_cards)
         mask = denominator != 0
+        mask &= (numerator != 0)
         cuim = numerator.astype(np.float64)
         cuim[~mask] = 1.0
         cuim_ = cuim[mask]
-        results[str(est) + '_cuim'] = [float(item) for item in cuim_]
-        results[str(est) + '_cuim__0'] = np.sum(cuim_ < 0) / len(cuim_)
-        results[str(est) + '_cui'] = np.mean(np.log2(np.abs(cuim_)))
+        results[est + '_cuim'] = [float(item) for item in cuim]
+        results[est + '_cuim__0'] = np.sum(cuim_ < 0) / len(cuim_)
+        results[est + '_cui'] = np.mean(np.log2(np.abs(cuim_)))
 
         df = pd.DataFrame({
             # 'dur_ms': pd.Series(est.query_dur_ms),
