@@ -206,7 +206,7 @@ class FaceUnlearning(Face):
                 print(f'Table col {t} max:', min_max['max'])
 
             dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=self.do_discretize, range_mask=range_mask)
-            legal_lists, self.oracle_cards, self.unlearning_cards = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards, self.unlearning_cards)
+            legal_lists, self.query_mask = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
             self.train_data.setRangeOffsetFn(dw.pruneInput)
@@ -473,6 +473,11 @@ class FaceUnlearning(Face):
         FULL_SIZE = self.cardinality
         res = res * FULL_SIZE
         res = res.astype(np.int64)
+
+        result = np.zeros(len(self.unlearning_cards), dtype=np.int64)
+        result[self.query_mask] = res
+        res = result
+
         results = {}
         est = "face"
         errs = self.BatchErrorMetrix(res, self.unlearning_cards)
@@ -488,6 +493,7 @@ class FaceUnlearning(Face):
         mask &= (numerator != 0)
         cuim = numerator.astype(np.float64)
         cuim[~mask] = 1.0
+        cuim[mask] = cuim[mask] / denominator[mask]
         cuim_ = cuim[mask]
         results[est + '_cuim'] = [float(item) for item in cuim]
         results[est + '_cuim__0'] = np.sum(cuim_ < 0) / len(cuim_)

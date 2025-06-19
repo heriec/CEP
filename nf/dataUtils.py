@@ -204,9 +204,10 @@ class DataWrapper():
             i = i + 1
         return legal_list
 
-    def getLegalRangeNQuery(self, queries, oracle_cards, unlearning_cards=None):
+    def getLegalRangeNQuery(self, queries):
         """ legal ranges for N queries"""
-        qs, o_cards, u_cards = [], [], []
+        qs = []
+        query_mask = np.zeros(len(queries), dtype=bool)
         for i, query in enumerate(queries):
             q = self.getLegalRangeQuery(query)
             flag = True
@@ -219,10 +220,8 @@ class DataWrapper():
                     break
             if flag:
                 qs.append(q)
-                o_cards.append(oracle_cards[i])
-                if unlearning_cards is not None:
-                    u_cards.append(unlearning_cards[i])
-        return qs, o_cards, u_cards
+                query_mask[i] = True
+        return qs, query_mask
 
     def normalizeRangeMask(self, range_mask):
         range_norm_mask = []
