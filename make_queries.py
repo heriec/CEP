@@ -1,5 +1,7 @@
 
+from collections import defaultdict
 import copy
+from itertools import product
 import textwrap
 import time
 
@@ -268,6 +270,51 @@ def addQueryTables(queries_csv, new_file, join_spec):
         f.write('\n'.join(result_data))
 
 
+def queries_reverse(queries_csv, new_file):
+    reverse_map = {
+        '>': '<',
+        '<': '>',
+        '=': '=',
+        '<=': '>=',
+        '>=': '<=',
+    }
+    result_data = []
+    with open(queries_csv) as f:
+        for i, line in enumerate(f):
+            line = line.strip()
+            s = line.split('#')
+            prdicate = s[2]
+            prdicate = prdicate.split(',')
+            p_group = [prdicate[x:x + 3] for x in range(0, len(prdicate), 3)]
+            # 如果全是等值就continue
+            if all(p[1] == '=' for p in p_group):
+                continue
+            # 反转谓词
+            for j in range(len(p_group)):
+                p_group[j][1] = reverse_map[p_group[j][1]]
+            
+
+            grouped = defaultdict(list)
+            for pred, op, val in p_group:
+                grouped[pred].append((pred, op, val))
+            grouped_lists = list(grouped.values())
+            result = []
+            for combination in product(*grouped_lists):
+                merged = []
+                for item in combination:
+                    merged.extend(item)
+                result.append(merged)
+
+            for r in result:
+                p = [sublist for sublist in r]
+                s[2] = ','.join(p)
+                x = '#'.join(s[:-1])
+                result_data.append(x)
+
+
+    with open(new_file, 'w') as f:
+        f.write('\n'.join(result_data))
+
 if __name__ == '__main__':
     rng = np.random.RandomState(1234)
     queries_csv = 'queries.csv'
@@ -277,13 +324,16 @@ if __name__ == '__main__':
     join_spec = join_utils.get_join_spec(config)
     join_tables = config['join_tables']
     loaded_tables = []
-    for t in join_tables:
-        print('Loading', t)
-        table = datasets.LoadImdb(t, use_cols=use_cols)
-        loaded_tables.append(table)
+    # for t in join_tables:
+    #     print('Loading', t)
+    #     table = datasets.LoadImdb(t, use_cols=use_cols)
+    #     loaded_tables.append(table)
 
     # queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
     # get_true_card(queries_csv, join_spec)
 
-    addQueryTables('./queries/job-light.backup', queries_csv, join_spec)
+    # addQueryTables('./queries/job-light.backup', queries_csv, join_spec)
+    # get_true_card(queries_csv, join_spec)
+
+    queries_reverse('./queries/job-light.csv.face', queries_csv)
     get_true_card(queries_csv, join_spec)
