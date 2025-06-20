@@ -72,6 +72,7 @@
     "sampler": "factorized_sampler",
     "sampler_batch_size": 4096,
     "queries_csv": "./queries/job-light.csv",
+    "queries_reverse": "./queries/job-light-reverse.csv",
     "order_content_only": true,
     "order_indicators_at_front": false,
     "word_size_bits": {
