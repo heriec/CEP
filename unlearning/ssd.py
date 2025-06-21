@@ -51,6 +51,8 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
 
     remain_dataset_loader = torch.utils.data.DataLoader(remain_dataset, batch_size=100)
     loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
+    if not hasattr(deleted_dataset, 'sampler'):
+        return deleted_score_dict, remain_score_dict
     for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):    
         rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
         if hasattr(model, 'update_masks'):
