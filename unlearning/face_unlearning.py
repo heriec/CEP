@@ -161,8 +161,6 @@ class FaceUnlearning(Face):
         if hasattr(self, 'pre_model') and self.pre_model:
             model.load_state_dict(torch.load(self.pre_model))
             print('Loaded pre_model:', self.pre_model)
-        if self.checkpoint_to_load:
-            self.LoadCheckpoint()
 
         if self.use_data_parallel:
             self.model = utils.DataParallelPassthrough(self.model)
@@ -211,7 +209,27 @@ class FaceUnlearning(Face):
             self.legal_tensors = legal_tensors
             self.train_data.setRangeOffsetFn(dw.pruneInput)
 
+            # @+++ load queries_reverse
+            self.queries_reverse = filteredWorkload(
+                self.queries_reverse, self.join_spec)
+            print('filter new queries from', self.queries_reverse)
+            queries_job_format_reverse = sql.JobToQuery(self.queries_csv)
+            self.queries_reverse, self.oracle_cards_reverse, self.unlearning_cards_reverse = sql.UnpackQueries(
+                self.table, queries_job_format_reverse, add_full_join_indicators=False)
+
+            legal_lists_reverse, self.query_mask_reverse = dw.getLegalRangeNQuery(self.queries_reverse)
+            legal_tensors_reverse = torch.tensor(legal_lists_reverse, dtype=torch.float64).to(train_utils.get_device())
+            self.legal_tensors_reverse = legal_tensors_reverse
+
+
             self.dw = dw
+
+        if self.checkpoint_to_load:
+            if self.ul_method == 'ssd':
+                check_sparsity_face(self.model)
+                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
+                check_sparsity_face(self.model)
+            self.LoadCheckpoint()
 
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
@@ -518,11 +536,86 @@ class FaceUnlearning(Face):
 
         return results
 
+    def evaluate_reverse(self, num_iterations=3, alpha=0.5, beta=0.5):
+        num_queries = self.legal_tensors_reverse.size(0)
+        model = self.model
+        model.eval()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.synchronize()
+
+        target_map, domain_starts, domain_sizes = self.MakeVEGAS(model)
+        res = []
+
+        def f_batch(inp, flow):
+            with torch.no_grad():
+                inp = inp.cuda()
+                st = time.time()
+                prob_list = flow.log_prob(inp.float())
+                prob_list = prob_list.double()
+                prob_list = torch.exp(prob_list)
+                en = time.time()
+                return prob_list
+        N = (self.cube ** self.features) * self.cube_sample_num
+        z = torchquad.BatchMulVEGAS()
+        with HiddenPrints():
+            z.setValues(partial(f_batch, flow=model),
+                        dim=self.features,
+                        alpha=alpha,
+                        beta=beta,
+                        N=N * num_iterations,
+                        n=num_queries,
+                        iterations=num_iterations,
+                        integration_domains=self.legal_tensors_reverse,
+                        rng=None,
+                        seed=1234,
+                        reuse_sample_points=True,
+                        target_map=target_map,
+                        target_domain_starts=domain_starts,
+                        target_domain_sizes=domain_sizes,
+                        )
+            res.append(z.integrate())
+
+        res = torch.cat(tuple(res)).cpu().numpy()
+        FULL_SIZE = self.cardinality
+        res = res * FULL_SIZE
+        res = res.astype(np.int64)
+
+        result = np.zeros(len(self.oracle_cards_reverse), dtype=np.int64)
+        result[self.query_mask_reverse] = res
+        res = result
+
+        results = {}
+        est = "face"
+        errs = self.BatchErrorMetrix(res, self.unlearning_cards_reverse)
+        results[est + '_rel_errors_reverse'] = [float(item) for item in errs]
+        results[est + '_rel_errors_reverse_max'] = np.max(errs)
+        results[est + '_rel_errors_reverse_p75'] = np.quantile(errs, 0.75)
+        results[est + '_rel_errors_reverse_p99'] = np.quantile(errs, 0.99)
+        results[est + '_rel_errors_reverse_p95'] = np.quantile(errs, 0.95)
+        results[est + '_rel_errors_reverse_median'] = np.median(errs)
+        df = pd.DataFrame({
+            'true_cards': pd.Series(self.unlearning_cards_reverse),
+            'est_cards': pd.Series(res),
+            'rel_errors': pd.Series(errs),
+        })
+        # series = pd.Series(est.query_dur_ms)
+        print(df.describe())
+        ul_method_part = f"_{self.ul_method}" if hasattr(
+            self, 'ul_method') and self.ul_method else ""
+        csv_file = f'{str(est)}{ul_method_part}_reverse.csv'
+        csv_path = os.path.join(
+            common.CACHE_DIR, self.join_spec.join_name, csv_file)
+        df.to_csv(csv_path, index=False)
+
+        return results
     def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load)
+            results_2 = self.evaluate_reverse()
+            results.update(results_2)
             self._maybe_check_asserts(results, returns=None)
             self.save_result_json(results, eval=hasattr(self, 'eval'))
             return {
@@ -665,6 +758,8 @@ class FaceUnlearning(Face):
                 assert False, self.ul_method
             self.epoch += 1
             r = self.evaluate(max(self.num_eval_queries_at_end, self.num_eval_queries_per_iteration))
+            results_2 = self.evaluate_reverse()
+            results.update(results_2)
             for k, v in r.items():
                 if k not in results or k == 'errors':
                     results[k] = v

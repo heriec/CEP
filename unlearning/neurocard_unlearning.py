@@ -181,6 +181,13 @@ class NeuroCardUnlearning(NeuroCard):
             model.load_state_dict(torch.load(self.pre_model))
             print('Loaded pre_model:', self.pre_model)
         if self.checkpoint_to_load:
+            if self.ul_method == 'ssd':
+                check_sparsity(self.model)
+                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
+                check_sparsity(self.model)
+            if self.domain_prune:
+                self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size, factorize=self.factorize)
+                self.model = self.model.to(train_utils.get_device())
             self.LoadCheckpoint()
 
         if self.use_data_parallel:
@@ -203,6 +210,14 @@ class NeuroCardUnlearning(NeuroCard):
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards, self.unlearning_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
+
+            # @+++ load queries_reverse
+            self.queries_reverse = filteredWorkload(
+                self.queries_reverse, self.join_spec)
+            print('filter new queries from', self.queries_reverse)
+            queries_job_format_reverse = sql.JobToQuery(self.queries_csv)
+            self.queries_reverse, self.oracle_cards_reverse, self.unlearning_cards_reverse = sql.UnpackQueries(
+                self.table, queries_job_format_reverse)
 
         if config['__gpu'] == 0:
             print('CUDA not available, using # cpu cores for intra-op:',
@@ -468,11 +483,70 @@ class NeuroCardUnlearning(NeuroCard):
 
         return results
 
+    def evaluate_reverse(self, num_queries, estimators=None):
+        model = self.model
+        if isinstance(model, utils.DataParallelPassthrough):
+            model = model.module
+        model.eval()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.synchronize()
+
+        results = {}
+        if num_queries:
+            if estimators is None:
+                estimators = self.MakeProgressiveSamplers(
+                    model,
+                    self.train_data if self.factorize else self.table,
+                    do_fanout_scaling=(self.dataset == 'imdb'))
+
+            num_queries = min(len(self.queries_reverse), num_queries)
+            for i in range(num_queries):
+                print('Query {}:'.format(i), end=' ')
+                query = self.queries_reverse[i]
+                self.Query(estimators,
+                           oracle_card=None if self.unlearning_cards_reverse is None else
+                           self.unlearning_cards_reverse[i],
+                           query=query,
+                           table=self.table,
+                           oracle_est=self.oracle)
+                if i % 100 == 0:
+                    for est in estimators:
+                        est.report()
+
+            for est in estimators:
+                # @+++ reverse
+                results[str(est) + '_rel_errors_reverse'] = [float(item) for item in est.errs]
+                results[str(est) + '_rel_errors_reverse_max'] = np.max(est.errs)
+                results[str(est) + '_rel_errors_reverse_p75'] = np.quantile(est.errs, 0.75)
+                results[str(est) + '_rel_errors_reverse_p99'] = np.quantile(est.errs, 0.99)
+                results[str(est) + '_rel_errors_reverse_p95'] = np.quantile(est.errs, 0.95)
+                results[str(est) + '_rel_errors_reverse_median'] = np.median(est.errs)
+                est.report()
+                df = pd.DataFrame({
+                    'dur_ms': pd.Series(est.query_dur_ms),
+                    'true_cards': pd.Series(est.true_cards),
+                    'est_cards': pd.Series(est.est_cards),
+                    'rel_errors': pd.Series(est.errs),
+                })
+                # series = pd.Series(est.query_dur_ms)
+                print(df.describe())
+                ul_method_part = f"_{self.ul_method}" if hasattr(
+                    self, 'ul_method') and self.ul_method else ""
+                csv_file = f'{str(est)}{ul_method_part}_reverse.csv'
+                csv_path = os.path.join(
+                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                df.to_csv(csv_path, index=False)
+
+        return results
+
     def step(self):
         print('NeuroCard training...')
         if self.checkpoint_to_load:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load)
+            results_2 = self.evaluate_reverse(self.num_eval_queries_at_checkpoint_load)
+            results.update(results_2)
             self._maybe_check_asserts(results, returns=None)
             self.save_result_json(results, eval=hasattr(self, 'eval'))
             return {
@@ -625,6 +699,8 @@ class NeuroCardUnlearning(NeuroCard):
             r = self.evaluate(
                 max(self.num_eval_queries_at_end,
                     self.num_eval_queries_per_iteration))
+            results_2 = self.evaluate_reverse( max(self.num_eval_queries_at_end, self.num_eval_queries_per_iteration))
+            results.update(results_2)
             for k, v in r.items():
                 if k not in results or k == 'errors':
                     results[k] = v
