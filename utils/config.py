@@ -44,5 +44,5 @@ def load_filter_config(filter):
     return load_config(f'filter/{filter}', {})
 
 
-def load_eval_config(method, config):
-    return load_config(f'eval/{method}', config)
+def load_eval_config(method, model, config):
+    return load_config(f'eval/{model}/{method}', config)

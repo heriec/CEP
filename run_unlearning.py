@@ -76,7 +76,7 @@ if __name__ == '__main__':
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
             name = f'{experiment_name}-{method}'
-            eval_config = load_eval_config(method, {}) if args.eval else {}
+            eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
             experiments[name] = {
                 **tune_config,
                 'config': {
