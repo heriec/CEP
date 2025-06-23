@@ -1,0 +1,45 @@
+{
+    "title": {
+        "type": "range_full",
+        "att": "production_year",
+        "frac": 0.5,
+        "min_val": 1999,
+        "max_val": 2010
+    },
+    "moive_info": {
+        "type": "range_full",
+        "att": "info_type_id",
+        "frac": 0.5,
+        "min_val": 30,
+        "max_val": 31
+    },
+    "cast_info": {
+        "type": "range_full",
+        "att": "role_id",
+        "frac": 0.5,
+        "min_val": 10,
+        "max_val": 10
+    },
+    "movie_companies": {
+        "type": "range_full",
+        "att": "company_id",
+        "frac": 0.5,
+        "min_val": 10000,
+        "max_val": 15000
+    },
+    "movie_keyword": {
+        "type": "range_full",
+        "att": "keyword_id",
+        "frac": 0.5,
+        "min_val": 10000,
+        "max_val": 15000
+    },
+    "movie_info_idx": {
+        "type": "range_full",
+        "att": "info_type_id",
+        "frac": 0.5,
+        "min_val": 100,
+        "max_val": 101
+    }
+
+}
