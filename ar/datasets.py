@@ -251,7 +251,7 @@ def TryLoad(table_name, filepath, use_cols=None, try_load_parsed=True, **kwargs)
             table = arr.item()
             print(table)
             return table
-    table = CsvTable(table_name, filepath, cols=use_cols, **kwargs)
+    table = CsvTable(table_name, filepath, cols=use_cols, error_bad_lines=False, **kwargs)
     if try_load_parsed:
         np.save(open(parsed_path, 'wb'), table)
         print('Saved parsed Table to', parsed_path)
