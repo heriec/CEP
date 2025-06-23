@@ -1,0 +1,16 @@
+{
+    "title": {
+        "type": "range_full",
+        "att": "production_year",
+        "frac": 0.5,
+        "min_val": 2005,
+        "max_val": 2010
+    },
+    "moive_info": {
+        "type": "range_full",
+        "att": "info_type_id",
+        "frac": 0.5,
+        "min_val": 30,
+        "max_val": 31
+    }
+}
