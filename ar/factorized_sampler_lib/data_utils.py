@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import csv
 from functools import wraps
 import os.path
 
@@ -73,6 +74,7 @@ def load_table(table, load_table, save_dir, data_dir="datasets/job", **kwargs):
         print(table, kwargs)
         return pd.read_csv(f"{load_table}.csv",
                            escapechar="\\",
+                           quoting=csv.QUOTE_ALL,
                            low_memory=False,
                            **kwargs)
 
