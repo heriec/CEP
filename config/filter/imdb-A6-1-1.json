@@ -6,12 +6,12 @@
         "min_val": 1999,
         "max_val": 2010
     },
-    "moive_info": {
+    "movie_info": {
         "type": "range_full",
         "att": "info_type_id",
         "frac": 1,
-        "min_val": 30,
-        "max_val": 31
+        "min_val": 40,
+        "max_val": 41
     },
     "cast_info": {
         "type": "range_full",
