@@ -46,13 +46,12 @@ class NeuroCardUnlearning(NeuroCard):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        wandb_project = 'job-light-neurocard'
-        run = wandb.init(name=os.path.basename(
-            self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
+        run = wandb.init(
+            name=self.name,
             sync_tensorboard=True,
-            mode='online',
+            mode=self.mode,
             config=config,
-            project=wandb_project)
+            project=self.project)
         self.run = run
         self.best_bits = np.inf
         self.eval_bits = []

@@ -74,11 +74,16 @@ if __name__ == '__main__':
         config['filters'] = load_filter_config(args.filter)
         for method in args.ul_method:
             cur_config = copy.deepcopy(config)
-            name = f'{experiment_name}-{method}'
+            name = f'{method}-{args.filter}'
+            mode = 'online' if True else 'offline'
+            project = f'{experiment_name}-{args.model}-multi-col'
             eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
             experiments[name] = {
                 **tune_config,
                 'config': {
+                    'name': name,
+                    'project': project,
+                    'mode': mode,
                     **cur_config,
                     **load_model_config(args.model),
                     **load_unlearning_config(method, args.model, {}),

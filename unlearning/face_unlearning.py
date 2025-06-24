@@ -52,13 +52,12 @@ class FaceUnlearning(Face):
         # Do wandb.init() after the os.chdir() above makes sure that the Git
         # diff file (diff.patch) is w.r.t. the directory where this file is in,
         # rather than w.r.t. Ray's package dir.
-        wandb_project = 'job-light-face'
-        run = wandb.init(name=os.path.basename(
-            self.logdir if self.logdir[-1] != '/' else self.logdir[:-1]),
+        run = wandb.init(
+            name=self.name,
             sync_tensorboard=True,
-            mode='online',
+            mode=self.mode,
             config=config,
-            project=wandb_project)
+            project=self.project)
         self.run = run
         self.best_bits = np.inf
         self.eval_bits = []
@@ -99,6 +98,9 @@ class FaceUnlearning(Face):
                 if self.ul_method == 'retrain':
                     join_spec, self.full_data, table = self.MakeRetrainDataset(remain_tables)
                     self.train_data = self.full_data
+                    # fix: 因为不需要 离散化，所以走else，然后需要填充nan，但是这里就是为了获取mean和std，造成嵌套问题
+                    # 所以这里先用 full data的mean和std
+                    self.train_data.set_mean_and_std(*self.LoadFullDatasetMeanStd(join_spec))
                     self.mean, self.std = self.train_data.get_mean_and_std()
                 else:
                     join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
