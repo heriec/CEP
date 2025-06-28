@@ -346,6 +346,8 @@ def filter2str(filter):
         return '{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], filter['frac'])
     elif filter['type'] == 'range_selective':
         return '{}_{}_{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['min_val'], filter['max_val'], filter['frac'], 'selective')
+    elif filter['type'] == 'random':
+        return '{}_{}_{}_{}'.format(filter['att'], filter['type'], filter['frac'], "random")
     else:
         raise ValueError('Filter unkown!')
 
@@ -398,7 +400,8 @@ def filterTable(filter, table, data_dir, use_cols):
         ]
 
         deleted_data = deleted_data[np.arange(len(deleted_data)) % 2 == 0]
-
+    elif filter['type'] == 'random':
+        deleted_data = data
     else:
         raise ValueError('Filter unkown!')
     deleted_data = deleted_data.sample(frac=filter['frac'])

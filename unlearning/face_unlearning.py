@@ -199,8 +199,8 @@ class FaceUnlearning(Face):
                 table_col_min_max = self.train_data.sampler.get_min_max()
             else:
                 table_col_min_max = self.LoadFullDatasetMinMax(self.join_spec)
-                if self.domain_prune:
-                    range_mask = self.train_data.sampler.get_range_mask()
+            if self.domain_prune:
+                range_mask = self.train_data.sampler.get_range_mask()
             for t, min_max in table_col_min_max.items():
                 print(f'Table col {t} min:', min_max['min'])
                 print(f'Table col {t} max:', min_max['max'])
