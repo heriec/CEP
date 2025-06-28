@@ -1,0 +1,12 @@
+{
+    "title": {
+        "type": "random",
+        "att": "production_year",
+        "frac": 0.1
+    },
+    "movie_info": {
+        "type": "random",
+        "att": "info_type_id",
+        "frac": 0.1
+    }
+}
