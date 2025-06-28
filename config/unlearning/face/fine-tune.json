@@ -4,5 +4,6 @@
     "pre_model": "./models/imdb-face-0.4MB-model3.952-150epochs-39.32Mtups-seed0.pt",
     "init_full_data_sampler": false,
     "init_remain_data_sampler": true,
-    "init_deleted_data_sampler": false
+    "init_deleted_data_sampler": false,
+    "domain_prune": false
 }
