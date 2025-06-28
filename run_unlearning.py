@@ -48,6 +48,7 @@ if __name__ == '__main__':
                         help='unlearning args')
 
     parser.add_argument('--filter',
+                        nargs='+',
                         type=str,
                         required=False,
                         help='unlearning args')
@@ -71,25 +72,26 @@ if __name__ == '__main__':
     for experiment_name in args.run:
         config = load_dataset_config(experiment_name)
         config['cwd'] = os.getcwd()
-        config['filters'] = load_filter_config(args.filter)
-        for method in args.ul_method:
-            cur_config = copy.deepcopy(config)
-            name = f'{method}-{args.filter}'
-            mode = 'online' if True else 'offline'
-            project = f'{experiment_name}-{args.model}-multi-col'
-            eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
-            experiments[name] = {
-                **tune_config,
-                'config': {
-                    'name': name,
-                    'project': project,
-                    'mode': mode,
-                    **cur_config,
-                    **load_model_config(args.model),
-                    **load_unlearning_config(method, args.model, {}),
-                    **eval_config,
-                    **single_addition_config(name, num_gpus, num_cpus)
-                },
-            }
+        for filter in args.filter:
+            config['filters'] = load_filter_config(filter)
+            for method in args.ul_method:
+                cur_config = copy.deepcopy(config)
+                name = f'{method}-{filter}'
+                mode = 'online' if True else 'offline'
+                project = f'random'
+                eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
+                experiments[name] = {
+                    **tune_config,
+                    'config': {
+                        'name': name,
+                        'project': project,
+                        'mode': mode,
+                        **cur_config,
+                        **load_model_config(args.model),
+                        **load_unlearning_config(method, args.model, {}),
+                        **eval_config,
+                        **single_addition_config(name, num_gpus, num_cpus)
+                    },
+                }
 
     tune.run_experiments(experiments, concurrent=True)
