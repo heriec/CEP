@@ -23,3 +23,8 @@ python run_unlearning.py --run job-light --filter imdb-title-range_full-producti
 
 
 python -m debugpy --listen 58581 ./debug.py
+
+
+python run_unlearning.py --run job-light --filter R-1-0.1 R-1-0.3 R-2-0.1 R-2-0.3 --ul-method retrain fine-tune ssd
+
+python run_unlearning.py --run job-light --filter R-2-0.3 --ul-method retrain fine-tune ssd
