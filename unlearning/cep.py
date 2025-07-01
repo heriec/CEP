@@ -84,19 +84,18 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
     prune_number = len(DELETED_dataset_map)
     per_ratio = ratio / prune_number
     remain_dataset.setRangeOffsetFn(pruneInput)
-    
+    deleted_score_dict = {}
+    remain_score_dict = {}
+    for m in model.modules():
+        if isinstance(m, nn.Linear):
+            deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+            remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
     # global_prune(model, remain_dataset, ratio)
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
         deleted_dataset.setRangeOffsetFn(pruneInput)
-        deleted_score_dict = {}
-        remain_score_dict = {}
-        for m in model.modules():
-            if isinstance(m, nn.Linear):
-                deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
-                remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
         deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
-        ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
+    ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=True)
 
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
