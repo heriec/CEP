@@ -1,3 +1,4 @@
+import time
 import numpy as np
 import pandas as pd
 import torch
@@ -34,7 +35,6 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         w *= dis[i] > 0
         weights.append(w)
     
-    print(weights)  
     torch.set_grad_enabled(True)
     model.train()
 
@@ -91,11 +91,14 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
             deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
             remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
     # global_prune(model, remain_dataset, ratio)
+    start = time.time()
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
         deleted_dataset.setRangeOffsetFn(pruneInput)
         deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
+    print(f"calc importance time: {time.time() - start:.2f}s")
     ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=True)
+    
 
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
