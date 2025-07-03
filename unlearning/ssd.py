@@ -1,3 +1,4 @@
+import time
 import numpy as np
 import pandas as pd
 import torch
@@ -45,13 +46,13 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         w *= dis[i] > 0
         weights.append(w)
     
-    print(weights)  
+    # print(weights)  
     torch.set_grad_enabled(True)
     model.train()
 
     remain_dataset_loader = torch.utils.data.DataLoader(remain_dataset, batch_size=100)
     loader = torch.utils.data.DataLoader(deleted_dataset, batch_size=100)
-    if not hasattr(deleted_dataset, 'sampler'):
+    if not hasattr(deleted_dataset.join_iter_dataset, 'sampler'):
         return deleted_score_dict, remain_score_dict
     for idx, (rxb, dxb) in enumerate(zip(remain_dataset_loader, loader)):    
         rxb = rxb.float().to(train_utils.get_device(), non_blocking=True)
@@ -64,7 +65,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
 
         cur_weights = []
         for i in range(model.nin):
-            cur_weights.append(weights[i][rxb[:, i].long()])
+            cur_weights.append(weights[i][dxb[:, i].long()])
 
         for m in model.modules():
             if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
@@ -85,7 +86,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
                 deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
 
 
-        if idx > 500:
+        if idx > 50:
             break
     return deleted_score_dict, remain_score_dict
 
@@ -97,6 +98,7 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
     
     prune_number = len(DELETED_dataset_map)
     per_ratio = ratio / prune_number
+    start = time.time()
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
         if iter:
@@ -111,6 +113,7 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
             deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
             # ssd(remain_score_dict, deleted_score_dict, lambd=lambd, alpha=alpha)
             ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
+    print(f'calc importance time: {time.time() - start}')    
 
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
