@@ -63,8 +63,12 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
         dxb = dxb.float().to(train_utils.get_device(), non_blocking=True)
         
         model.zero_grad()
-
+        cur_weights = torch.zeros_like(dxb, dtype=torch.float32, device=train_utils.get_device())
+        for i in range(dxb.size(1)):
+            xb_ = (dxb[:, i] * std[i] + mean[i]- mins[i]).to(torch.long)
+            cur_weights[:, i] = weights[i][xb_]
         log_density = model.log_prob(dxb)
+        loss = -torch.mean(log_density)
         loss = loss * cur_weights
         loss = -torch.mean(log_density)
         loss.backward()
@@ -73,9 +77,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
             if isinstance(m, nn.Linear):
                 grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
                 deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
-
-
-        if idx > 500:
+        if idx > 50:
             break
     return deleted_score_dict, remain_score_dict
 
@@ -84,21 +86,20 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
     prune_number = len(DELETED_dataset_map)
     per_ratio = ratio / prune_number
     remain_dataset.setRangeOffsetFn(pruneInput)
-    deleted_score_dict = {}
-    remain_score_dict = {}
-    for m in model.modules():
-        if isinstance(m, nn.Linear):
-            deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
-            remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
     # global_prune(model, remain_dataset, ratio)
     start = time.time()
     for name, deleted_dataset in DELETED_dataset_map.items():
         print(name)
         deleted_dataset.setRangeOffsetFn(pruneInput)
+        deleted_score_dict = {}
+        remain_score_dict = {}
+        for m in model.modules():
+            if isinstance(m, nn.Linear):
+                deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
+                remain_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
         deleted_score_dict, remain_score_dict = calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name)
-    print(f"calc importance time: {time.time() - start:.2f}s")
-    ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=True)
-    
+        ssd_prune(remain_score_dict, deleted_score_dict, per_ratio, only_deleted=True)
+    print(f"calc importance time: {time.time() - start:.2f}s")    
 
 def ssd_prune(remain_score_dict, deleted_score_dict, ratio, only_deleted=False):
     score_dict = {}
