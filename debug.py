@@ -11,8 +11,8 @@ from utils.config import load_config, load_dataset_config, load_eval_config, loa
 if __name__ == '__main__':
     workload = 'job-light'
     model = 'face'
-    method = 'retrain'
-    filter = 'filter/imdb-title-range_full-production_year-1999~2010_1'
+    method = 'ssd'
+    filter = 'filter/imdb-A6-1-0.5'
 
     config = load_dataset_config(workload)
     config['cwd'] = os.getcwd()
@@ -21,6 +21,10 @@ if __name__ == '__main__':
     config.update(model_config)
     config = load_unlearning_config(method, model, config)
     # config['eval'] = True
+    config["name"] = 'debug'
+    config['project'] = 'debug'
+    config['mode'] = 'offline'
+    
     config["epochs_per_iteration"] = 1
     config['__gpu'] = 1
     config['__cpu'] = 6
