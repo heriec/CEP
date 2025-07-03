@@ -451,7 +451,7 @@ class NeuroCard(tune.Trainable):
             loaded_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadImdb(t, use_cols=self.use_cols)
+                table = datasets.LoadDataset(t, use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
             if len(self.join_tables) > 1:

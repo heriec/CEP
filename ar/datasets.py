@@ -270,7 +270,7 @@ def get_use_cols(filepath, use_cols):
     return None  # Load all.
 
 
-def LoadImdb(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_cols='simple'):
+def LoadDataset(table=None, data_dir='./datasets/job/', try_load_parsed=True, use_cols='simple'):
     assert use_cols in ['simple', 'content', 'multi', 'full', None], use_cols
     if table:
         filepath = table + '.csv'

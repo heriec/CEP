@@ -140,7 +140,7 @@ def load_or_create_join_count_table(join_clauses, join_how, filename=None):
         table_info, parsed_join_clauses = get_table_info(join_clauses)
         log.info("Loading tables {}".format(", ".join(t for t in table_info)))
         data_tables = {
-            table: datasets.LoadImdb(table, use_cols=None).data
+            table: datasets.LoadDataset(table, use_cols=None).data
             for table, cols in table_info.items()
         }
 
