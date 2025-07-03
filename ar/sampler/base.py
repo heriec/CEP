@@ -286,9 +286,6 @@ class SamplerBasedIterDataset(IterableDataset):
         return order_min
         
     def sampler_distribution(self, do_discretize=False):
-        file_prefix = self.join_spec.join_name.split('/')[0]
-        if os.path.exists(f'{CACHE_DIR}/{file_prefix}/distribution_raw_no_discretize.npy'):
-            return
         self.sampler.distribution_sample = 100000
         self._sample_batch(do_discretize, False)
 
