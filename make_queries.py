@@ -315,6 +315,25 @@ def queries_reverse(queries_csv, new_file):
     with open(new_file, 'w') as f:
         f.write('\n'.join(result_data))
 
+
+def GenTPCHQueries():
+    """Generate TPC-H queries."""
+    rng = np.random.RandomState(1234)
+    queries_csv = 'queries.csv'
+    num_queries = 10
+    use_cols = 'simple'
+    config = load_dataset_config('tpch')
+    join_spec = join_utils.get_join_spec(config)
+    join_tables = config['join_tables']
+    loaded_tables = []
+    for t in join_tables:
+        print('Loading', t)
+        table = datasets.LoadDataset(t, data_dir='./datasets/tpch/', use_cols=use_cols)
+        loaded_tables.append(table)
+    queries = GenerateQueries(queries_csv, 220, loaded_tables, join_spec, rng, min_filters=1, max_filters=4)
+    get_true_card(queries_csv, join_spec)
+
+
 if __name__ == '__main__':
     rng = np.random.RandomState(1234)
     queries_csv = 'queries.csv'
@@ -329,11 +348,12 @@ if __name__ == '__main__':
     #     table = datasets.LoadImdb(t, use_cols=use_cols)
     #     loaded_tables.append(table)
 
-    # queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
-    # get_true_card(queries_csv, join_spec)
+    # # queries = GenerateQueries(queries_csv, num_queries, loaded_tables, join_spec, rng)
+    # # get_true_card(queries_csv, join_spec)
 
-    # addQueryTables('./queries/job-light.backup', queries_csv, join_spec)
-    # get_true_card(queries_csv, join_spec)
+    # # addQueryTables('./queries/job-light.backup', queries_csv, join_spec)
+    # # get_true_card(queries_csv, join_spec)
 
     queries_reverse('./queries/job-light.csv.face', queries_csv)
     get_true_card(queries_csv, join_spec)
+    # GenTPCHQueries()
