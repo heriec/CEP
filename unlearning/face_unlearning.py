@@ -238,6 +238,9 @@ class FaceUnlearning(Face):
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
+        self.start_time = time.time()
+        self.train_time = 0
+
 
     def LoadFullDatasetMeanStd(self, join_spec):
         join_name = join_spec.join_name
@@ -640,6 +643,7 @@ class FaceUnlearning(Face):
                 # pplot(self.model, plot_neuron_distribution)
         # iter opration
         results = {}
+        start = time.time()
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             if self.ul_method in ['fine-tune', 'retrain']:
@@ -758,6 +762,7 @@ class FaceUnlearning(Face):
                 mean_epoch_train_loss = 1
             else:
                 assert False, self.ul_method
+            self.train_time += time.time() - start
             self.epoch += 1
             r = self.evaluate(max(self.num_eval_queries_at_end, self.num_eval_queries_per_iteration))
             results_2 = self.evaluate_reverse()
@@ -803,6 +808,8 @@ class FaceUnlearning(Face):
         # pplot(self.model, plot_neuron_distribution)
         if done:
             self._maybe_check_asserts(results, returns)
+            print("use full time:", time.time() - self.start_time)
+            print("use train time:", self.train_time)
         self.save_result_json(returns)
         return returns
 

@@ -223,6 +223,8 @@ class NeuroCardUnlearning(NeuroCard):
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
         print('NeuroCard setup done.')
+        self.start_time = time.time()
+        self.train_time = 0
 
     def MakeOptimizer(self, model):
         if self.use_transformer:
@@ -572,6 +574,7 @@ class NeuroCardUnlearning(NeuroCard):
                 self.MakeOptimizer(self.model)
         # iter opration
         results = {}
+        start = time.time()
         for _ in range(min(self.epochs - self.epoch,
                            self.epochs_per_iteration)):
             if self.ul_method in ['fine-tune', 'retrain']:
@@ -694,6 +697,7 @@ class NeuroCardUnlearning(NeuroCard):
                     label_smoothing=self.label_smoothing)
             else:
                 assert False, self.ul_method
+            self.train_time += time.time() - start
             self.epoch += 1
             r = self.evaluate(
                 max(self.num_eval_queries_at_end,
@@ -741,6 +745,8 @@ class NeuroCardUnlearning(NeuroCard):
         # pplot(self.model, plot_neuron_distribution)
         if done:
             self._maybe_check_asserts(results, returns)
+            print("use full time:", time.time() - self.train_time)
+            print("use train time:", self.train_time)
         self.save_result_json(returns)
         return returns
 
