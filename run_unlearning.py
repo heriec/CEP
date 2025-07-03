@@ -78,7 +78,7 @@ if __name__ == '__main__':
                 cur_config = copy.deepcopy(config)
                 name = f'{method}-{filter}'
                 mode = 'online' if True else 'offline'
-                project = f'random'
+                project = f'{experiment_name}-{args.model}-{method}-{filter}'
                 eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
                 experiments[name] = {
                     **tune_config,
