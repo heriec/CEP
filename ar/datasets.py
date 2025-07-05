@@ -246,14 +246,18 @@ def TryLoad(table_name, filepath, use_cols=None, try_load_parsed=True, **kwargs)
         parsed_path = filepath[:-4] + '.table'
     if try_load_parsed:
         if os.path.exists(parsed_path):
-            arr = np.load(parsed_path, allow_pickle=True)
+            # arr = np.load(parsed_path, allow_pickle=True)
+            with open(parsed_path, 'rb') as f:
+                arr = pickle.load(f)
             print('Loaded parsed Table from', parsed_path)
-            table = arr.item()
+            table = arr
             print(table)
             return table
     table = CsvTable(table_name, filepath, cols=use_cols, error_bad_lines=False, **kwargs)
     if try_load_parsed:
-        np.save(open(parsed_path, 'wb'), table)
+        # np.save(open(parsed_path, 'wb'), table)
+        with open(parsed_path, 'wb') as f:
+            pickle.dump(table, f, protocol=4)
         print('Saved parsed Table to', parsed_path)
     return table
 
