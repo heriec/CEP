@@ -33,12 +33,16 @@ def get_fanout_columns(join_spec):
                                    "__fanout_{table}__{key}")
 
 
-def get_fanout_columns_impl(join_spec, single_key_fmt, multi_key_fmt, hard_root='title'):
+def get_fanout_columns_impl(join_spec, single_key_fmt, multi_key_fmt):
     ret = []
     for t in join_spec.join_tables:
         # TODO: support when join root needs to be downscaled.  E.g., Say the
         # tree looks like root -> A -> B. Now a query joins A join B. We still
         # want to downscale fanout introduced by root.
+        # @+++
+        # 这里换成硬编码的root是为了避免在title上面加上__fanout_title，因为deleted构造时候join_root就变成了被删除的表了
+        hard_root = 'title' if join_spec.join_name.startswith(
+            'job') else 'customer'
         if t == hard_root:
             continue
         keys = join_spec.join_keys[t]
