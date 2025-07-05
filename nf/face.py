@@ -242,8 +242,8 @@ class Face(tune.Trainable):
         join_iter_dataset = None
 
         # New datasets should be loaded here.
-        assert self.dataset in ['imdb']
-        if self.dataset == 'imdb':
+        assert self.dataset in ['imdb', 'tpch']
+        if self.dataset in ['imdb', 'tpch']:
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
             for t in self.join_tables:
@@ -280,7 +280,7 @@ class Face(tune.Trainable):
                 # Train on a single table.
                 table = loaded_tables[0]
 
-        if self.dataset != 'imdb' or len(self.join_tables) == 1:
+        if len(self.join_tables) == 1 or len(self.join_tables) == 1:
             table.data.info()
             self.train_data = self.MakeTableDataset(table)
 
@@ -354,7 +354,7 @@ class Face(tune.Trainable):
 
         self.loaded_queries = None
         self.oracle_cards = None
-        if self.dataset == 'imdb' and len(self.join_tables) > 1:
+        if len(self.join_tables) > 1:
             # 替换 self.queries_csv
             self.queries_csv = self.queries_csv + '.face'
             queries_job_format = sql.JobToQuery(self.queries_csv)
@@ -367,7 +367,7 @@ class Face(tune.Trainable):
 
             dw = dataUtils.DataWrapper(self.table, table_col_min_max, self.mean, self.std, do_discretize=False)
             self.dw = dw
-            legal_lists = dw.getLegalRangeNQuery(self.loaded_queries, self.oracle_cards)
+            legal_lists, query_mask = dw.getLegalRangeNQuery(self.loaded_queries)
             legal_tensors = torch.tensor(legal_lists, dtype=torch.float64).to(train_utils.get_device())
             self.legal_tensors = legal_tensors
 
@@ -528,7 +528,7 @@ class Face(tune.Trainable):
                 'train',
                 self.model,
                 self.opt,
-                upto=self.max_steps if self.dataset == 'imdb' else None,
+                upto=self.max_steps if len(self.join_tables) > 1 else None,
                 train_data=self.train_data,
                 val_data=self.train_data,
                 batch_size=self.bs,
@@ -569,7 +569,7 @@ class Face(tune.Trainable):
                     train_data=self.train_data,
                     val_data=self.train_data,
                     batch_size=1024,
-                    upto=None if self.dataset != 'imdb' else 20,
+                    upto=None if len(self.join_tables) == 1 else 20,
                     log_every=200,
                     table_bits=self.table_bits,
                     return_losses=True,
@@ -619,14 +619,11 @@ class Face(tune.Trainable):
                 PATH = 'models/{}-face-{:.1f}MB-model{:.3f}-{}epochs-seed{}-{}.pt'.format(
                     self.dataset, self.mb, self.best_bits, self.epoch, self.seed, time.time())
 
-            if self.dataset == 'imdb':
+            if len(self.join_tables) > 1:
                 tuples_seen = self.bs * self.max_steps * self.epochs
                 PATH = PATH.replace(
                     '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
 
-                if len(self.join_tables) == 1:
-                    PATH = PATH.replace('imdb',
-                                        'indep-{}'.format(self.join_tables[0]))
             import shutil
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)

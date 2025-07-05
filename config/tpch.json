@@ -1,0 +1,82 @@
+{
+    "num_eval_queries_per_iteration": 300,
+    "num_eval_queries_at_end": 300,
+    "epochs": 100,
+    "seed": 0,
+    "layers": 4,
+    "warmups": 0.05,
+    "lr_scheduler": {
+        "grid_search": [
+            "OneCycleLR-0.28"
+        ]
+    },
+    "input_no_emb_if_leq": false,
+    "resmade_drop_prob": {
+        "grid_search": [
+            0.1
+        ]
+    },
+    "per_row_dropout": false,
+    "table_dropout": true,
+    "join_tables": [
+        "customer",
+        "orders",
+        "lineitem",
+        "part"
+    ],
+    "label_smoothing": {
+        "grid_search": [
+            0
+        ]
+    },
+    "compute_test_loss": true,
+    "factorize": true,
+    "eval_psamples": [
+        8000
+    ],
+    "dataset": "tpch",
+    "cache_dir": "/data1/cwh/cep/cache",
+    "data_dir": "/data1/cwh/cep/datasets/tpch/",
+    "join_keys": {
+        "customer": [
+            "c_custkey"
+        ],
+        "orders": [
+            "o_custkey",
+            "o_orderkey"
+        ],
+        "lineitem": [
+            "l_orderkey",
+            "l_partkey"
+        ],
+        "part": [
+            "p_partkey"
+        ]
+    },
+    "join_root": "customer",
+    "join_clauses": [
+        "customer.c_custkey=orders.o_custkey",
+        "orders.o_orderkey=lineitem.l_orderkey",
+        "lineitem.l_partkey=part.p_partkey"
+    ],
+    "join_how": "outer",
+    "join_name": "tpch",
+    "use_cols": "simple",
+    "max_steps": {
+        "grid_search": [
+            128
+        ]
+    },
+    "loader_workers": 4,
+    "sampler": "factorized_sampler",
+    "sampler_batch_size": 4096,
+    "queries_csv": "./queries/tpch.csv",
+    "queries_reverse": "./queries/tpch-reverse.csv",
+    "order_content_only": true,
+    "order_indicators_at_front": false,
+    "word_size_bits": {
+        "grid_search": [
+            11
+        ]
+    }
+}

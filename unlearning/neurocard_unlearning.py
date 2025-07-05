@@ -75,8 +75,8 @@ class NeuroCardUnlearning(NeuroCard):
         table_primary_index = None
 
         # New datasets should be loaded here.
-        assert self.dataset in ['imdb']
-        if self.dataset == 'imdb':
+        assert self.dataset in ['imdb', 'tpch']
+        if self.dataset in ['job-light', 'tpch']:
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
             deleted_tables = []
@@ -148,7 +148,7 @@ class NeuroCardUnlearning(NeuroCard):
                 # Train on a single table.
                 table = loaded_tables[0]
 
-        if self.dataset != 'imdb' or len(self.join_tables) == 1:
+        if len(self.join_tables) == 1 or len(self.join_tables) == 1:
             table.data.info()
             self.train_data = self.MakeTableDataset(table)
 
@@ -200,7 +200,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         self.loaded_queries = None
         self.oracle_cards = None
-        if self.dataset == 'imdb' and len(self.join_tables) > 1:
+        if len(self.join_tables) > 1:
             print('Loading queries from', self.queries_csv)
             # 存在filters需要替换基数 self.join_spec
             self.queries_csv = filteredWorkload(
@@ -424,7 +424,7 @@ class NeuroCardUnlearning(NeuroCard):
                 estimators = self.MakeProgressiveSamplers(
                     model,
                     self.train_data if self.factorize else self.table,
-                    do_fanout_scaling=(self.dataset == 'imdb'))
+                    do_fanout_scaling=(len(self.join_tables) > 1))
 
             assert self.loaded_queries is not None
             num_queries = min(len(self.loaded_queries), num_queries)
@@ -499,7 +499,7 @@ class NeuroCardUnlearning(NeuroCard):
                 estimators = self.MakeProgressiveSamplers(
                     model,
                     self.train_data if self.factorize else self.table,
-                    do_fanout_scaling=(self.dataset == 'imdb'))
+                    do_fanout_scaling=(len(self.join_tables) > 1))
 
             num_queries = min(len(self.queries_reverse), num_queries)
             for i in range(num_queries):
@@ -583,7 +583,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     self.train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    upto=self.max_steps if len(self.join_tables) > 1 else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
                     epochs=self.epochs,
@@ -601,7 +601,7 @@ class NeuroCardUnlearning(NeuroCard):
                     'train',
                     self.model,
                     self.opt,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    upto=self.max_steps if len(self.join_tables) > 1 else None,
                     remain_data=self.train_data,
                     deleted_data=self.deleted_data,
                     val_data=self.train_data,
@@ -643,7 +643,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     self.train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    upto=self.max_steps if len(self.join_tables) > 1 else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
                     epochs=self.epochs,
@@ -662,7 +662,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     self.train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    upto=self.max_steps if len(self.join_tables) > 1 else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
                     epochs=self.epochs,
@@ -682,7 +682,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self.model,
                     self.opt,
                     self.train_data,
-                    upto=self.max_steps if self.dataset == 'imdb' else None,
+                    upto=self.max_steps if len(self.join_tables) > 1 else None,
                     batch_size=self.bs,
                     epoch_num=self.epoch,
                     epochs=self.epochs,
@@ -735,7 +735,7 @@ class NeuroCardUnlearning(NeuroCard):
                     train_data=self.train_data,
                     val_data=self.train_data,
                     batch_size=1024,
-                    upto=None if self.dataset != 'imdb' else 20,
+                    upto=None if len(self.join_tables) == 1 else 20,
                     log_every=200,
                     table_bits=self.table_bits,
                     return_losses=True,
@@ -828,14 +828,11 @@ class NeuroCardUnlearning(NeuroCard):
                                                                                          str(self.order_seed) if self.order_seed is not None else
                                                                                          '_'.join(map(str, self.fixed_ordering))[:60])
 
-            if self.dataset == 'imdb':
+            if len(self.join_tables) > 1:
                 tuples_seen = self.bs * self.max_steps * self.epochs
                 PATH = PATH.replace(
                     '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
 
-                if len(self.join_tables) == 1:
-                    PATH = PATH.replace('imdb',
-                                        'indep-{}'.format(self.join_tables[0]))
             print("best eval loss:", self.best_bits)
             import shutil
             shutil.copy(best_path, PATH)

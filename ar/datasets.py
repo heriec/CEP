@@ -38,6 +38,15 @@ class JoinOrderBenchmark(object):
         'info_type': 'it',
         'movie_info': 'mi',
         'movie_keyword': 'mk',
+
+        # @+++ tpc-h
+        'region': 'r',
+        'nation': 'n',
+        'supplier': 's',
+        'customer': 'c',
+        'orders': 'o',
+        'lineitem': 'l',
+        'part': 'p',
     }
     # Columns where only equality filters make sense.
     CATEGORICAL_COLUMNS = collections.defaultdict(
@@ -62,6 +71,12 @@ class JoinOrderBenchmark(object):
             'cast_info': ['role_id'],
             # 71
             'movie_info': ['info_type_id'],
+
+            # @+++ tpc-h
+            'customer': ['c_mktsegment'],
+            'orders': ['o_orderpriority'],
+            'lineitem': ['l_returnflag', 'l_linestatus', 'l_shipmode'],
+            'part': ['p_container'],
         })
 
     # Columns with a reasonable range/IN interpretation.
@@ -85,6 +100,11 @@ class JoinOrderBenchmark(object):
             # 1095
             'cast_info': ['nr_order'],
             'movie_info': [],
+            # @+++ tpc-h
+            'customer': ['c_nationkey'],
+            'lineitem': ['l_quantity'],
+            'part': ['p_brand', 'p_container '],
+
         })
 
     CSV_FILES = [
@@ -118,6 +138,15 @@ class JoinOrderBenchmark(object):
             'comp_cast_type.csv': ['id', 'kind'],
             'aka_name.csv': ['id', 'person_id'],
             'name.csv': ['id'],
+
+            # @+++ tpc-h
+            'customer.csv': ['c_custkey', 'c_nationkey', 'c_mktsegment'],
+            'orders.csv': ['o_orderkey', 'o_custkey', 'o_orderpriority'],
+            'lineitem.csv': [
+                'l_orderkey', 'l_partkey', 'l_returnflag', 'l_linestatus',
+                'l_shipmode'
+            ],
+            'part.csv': ['p_partkey', 'p_brand', 'p_container'],
         })
 
     JOB_M_PRED_COLS = collections.defaultdict(

@@ -445,13 +445,13 @@ class NeuroCard(tune.Trainable):
         table_primary_index = None
 
         # New datasets should be loaded here.
-        assert self.dataset in ['imdb']
-        if self.dataset == 'imdb':
+        assert self.dataset in ['imdb', 'tpch']
+        if self.dataset in ['imdb', 'tpch']:
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadDataset(t, use_cols=self.use_cols)
+                table = datasets.LoadDataset(t, data_dir=self.data_dir, use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
             if len(self.join_tables) > 1:
@@ -490,7 +490,7 @@ class NeuroCard(tune.Trainable):
                 # Train on a single table.
                 table = loaded_tables[0]
 
-        if self.dataset != 'imdb' or len(self.join_tables) == 1:
+        if len(self.join_tables) == 1:
             table.data.info()
             self.train_data = self.MakeTableDataset(table)
 
@@ -583,7 +583,7 @@ class NeuroCard(tune.Trainable):
 
         self.loaded_queries = None
         self.oracle_cards = None
-        if self.dataset == 'imdb' and len(self.join_tables) > 1:
+        if len(self.join_tables) > 1:
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
                 self.table, queries_job_format)
@@ -674,7 +674,7 @@ class NeuroCard(tune.Trainable):
 
     def MakeOrdering(self, table):
         fixed_ordering = None
-        if self.dataset != 'imdb' and self.special_orders <= 1:
+        if len(self.join_tables) == 1 and self.special_orders <= 1:
             fixed_ordering = list(range(len(table.columns)))
 
         if self.order is not None:
@@ -834,7 +834,7 @@ class NeuroCard(tune.Trainable):
                 'train',
                 self.model,
                 self.opt,
-                upto=self.max_steps if self.dataset == 'imdb' else None,
+                upto=self.max_steps if len(self.join_tables) > 1 else None,
                 train_data=self.train_data,
                 val_data=self.train_data,
                 batch_size=self.bs,
@@ -879,7 +879,7 @@ class NeuroCard(tune.Trainable):
                     train_data=self.train_data,
                     val_data=self.train_data,
                     batch_size=1024,
-                    upto=None if self.dataset != 'imdb' else 20,
+                    upto=None if len(self.join_tables) == 1 else 20,
                     log_every=200,
                     table_bits=self.table_bits,
                     return_losses=True,
@@ -938,14 +938,11 @@ class NeuroCard(tune.Trainable):
                     str(self.order_seed) if self.order_seed is not None else
                     '_'.join(map(str, self.fixed_ordering))[:60])
 
-            if self.dataset == 'imdb':
+            if len(self.join_tables) > 1:
                 tuples_seen = self.bs * self.max_steps * self.epochs
                 PATH = PATH.replace(
                     '-seed', '-{}tups-seed'.format(utils.HumanFormat(tuples_seen)))
 
-                if len(self.join_tables) == 1:
-                    PATH = PATH.replace('imdb',
-                                        'indep-{}'.format(self.join_tables[0]))
             import shutil
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)
@@ -1027,7 +1024,7 @@ class NeuroCard(tune.Trainable):
                 estimators = self.MakeProgressiveSamplers(
                     model,
                     self.train_data if self.factorize else self.table,
-                    do_fanout_scaling=(self.dataset == 'imdb'))
+                    do_fanout_scaling=(len(self.join_tables) > 1))
 
             assert self.loaded_queries is not None
             num_queries = min(len(self.loaded_queries), num_queries)
