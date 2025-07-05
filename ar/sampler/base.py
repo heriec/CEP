@@ -4,7 +4,7 @@ import os
 import numpy as np
 import pandas as pd
 import torch
-from ar.common import CACHE_DIR, TYPE_FANOUT, TYPE_INDICATOR, TYPE_NORMAL_ATTR, Column, Discretize, JoinTableAndColumnNames
+from ar.common import TYPE_FANOUT, TYPE_INDICATOR, TYPE_NORMAL_ATTR, Column, Discretize, JoinTableAndColumnNames
 from torch.utils.data import IterableDataset
 
 
