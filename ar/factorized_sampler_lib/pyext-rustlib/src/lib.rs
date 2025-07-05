@@ -10,6 +10,7 @@ type WeightT = i64;
 
 #[pyfunction]
 fn prepare_indices(
+    cache_dir: &str,
     filename: &str,
     indices: &PyDict,
     counts: Option<&PyArray1<WeightT>>,
@@ -21,7 +22,7 @@ fn prepare_indices(
         );
     }
     let index = index_provider::from_py(indices, counts)?;
-    file_utils::save(filename, &index);
+    file_utils::save(cache_dir, filename, &index);
     println!("Saved indices to {}", filename);
     Ok(())
 }

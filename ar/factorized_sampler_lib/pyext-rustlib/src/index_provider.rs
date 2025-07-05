@@ -90,8 +90,8 @@ impl IndexProvider {
 #[pymethods]
 impl IndexProvider {
     #[new]
-    fn new(filename: &str, null_index: IndexT) -> PyResult<Self> {
-        let saved_index: Index = file_utils::load(filename);
+    fn new(cache_dir: &str, filename: &str, null_index: IndexT) -> PyResult<Self> {
+        let saved_index: Index = file_utils::load(cache_dir, filename);
         let index = saved_index
             .map
             .iter()
