@@ -24,6 +24,7 @@ if __name__ == '__main__':
                         action='store_true',
                         help='Whether to evaluate the model.')
     parser.add_argument('--model',
+                        nargs='+',
                         default='neurocard',
                         type=str,
                         help='Model to use for training.')
