@@ -5,7 +5,6 @@ import pandas as pd
 from torch.utils.data import Dataset
 
 from ar import utils
-from ar.common import CACHE_DIR
 from ar.factorized_sampler_lib import data_utils, prepare_utils
 from ar.sampler.base import SamplerBasedIterDataset
 from ar.sampler.factorized_sampler import DataTableActor, FactorizedSampler, JoinCountTableActor, get_fanout_columns, get_jct_count_columns, load_jct
