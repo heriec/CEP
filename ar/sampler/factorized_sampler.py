@@ -9,7 +9,7 @@ import networkx
 import numpy as np
 import pandas as pd
 
-from ar.common import Column, CACHE_DIR
+from ar.common import Column
 from torch.utils.data import IterableDataset
 from ar.factorized_sampler_lib import data_utils, rustlib, prepare_utils
 from ar.sampler.base import SamplerBasedIterDataset
@@ -82,8 +82,8 @@ class JoinCountTableActor(object):
             self.table_join_key = f"{table}.{join_keys[table]}"
             self.parent_join_key = f"{parent}.{join_keys[parent]}"
             null_row_offset = self._insert_null_to_jct()
-            self.index_provider = rustlib.IndexProvider(
-                f"{join_spec.join_name}/{table}.jk.indices", null_row_offset)
+            self.index_provider = rustlib.IndexProvider(join_spec.cache_dir,
+                                                        f"{join_spec.join_name}/{table}.jk.indices", null_row_offset)
         else:
             # @+++
             # This is the root table, which has no parent.
@@ -131,7 +131,7 @@ class JoinCountTableActor(object):
 
 class DataTableActor(object):
 
-    def __init__(self, table_name, join_keys, df, join_name):
+    def __init__(self, cache_dir, table_name, join_keys, df, join_name):
         self.table = table_name
         self.df = df
         self.join_keys = [f"{table_name}.{k}" for k in join_keys]
@@ -140,8 +140,8 @@ class DataTableActor(object):
         self.sample_columns = [
             c for c in self.df.columns if c not in self.join_keys
         ]  # exclude join keys
-        self.index_provider = rustlib.IndexProvider(
-            f"{join_name}/{table_name}.pk.indices", NULL)
+        self.index_provider = rustlib.IndexProvider(cache_dir,
+                                                    f"{join_name}/{table_name}.pk.indices", NULL)
         log.info(f"DataTableActor of `{table_name}` is ready.")
 
     def ready(self):
@@ -166,8 +166,8 @@ class DataTableActor(object):
 # ----------------------------------------------------------------
 
 
-def load_jct(table, join_name):
-    return data_utils.load(f"{join_name}/{table}.jct",
+def load_jct(cache_dir, table, join_name):
+    return data_utils.load(cache_dir, f"{join_name}/{table}.jct",
                            f"join count table of `{table}`")
 
 
@@ -201,12 +201,12 @@ class FactorizedSampler(object):
         self.add_full_join_indicators = add_full_join_indicators
         self.add_full_join_fanouts = add_full_join_fanouts
         self.dt_actors = [
-            DataTableActor(table.name, join_spec.join_keys[table.name],
+            DataTableActor(join_spec.cache_dir, table.name, join_spec.join_keys[table.name],
                            table.data, join_spec.join_name)
             for table in loaded_tables
         ]
         jcts = {
-            table: load_jct(table, join_spec.join_name)
+            table: load_jct(join_spec.cache_dir, table, join_spec.join_name)
             for table in join_spec.join_tables
         }
         self.jct_actors = {
@@ -225,7 +225,7 @@ class FactorizedSampler(object):
         self.join_card = self.jct_actors[root].jct["{}.weight".format(
             root)].sum()
         # save join_card
-        with open(f'{CACHE_DIR}/{join_spec.join_name}/join_card', 'w') as f:
+        with open(f'{join_spec.cache_dir}/{join_spec.join_name}/join_card', 'w') as f:
             f.write(str(self.join_card))
 
     def take_jct_sample(self):
@@ -290,7 +290,7 @@ class FactorizedSampler(object):
     
     def get_min_max(self):
         file_prefix = self.join_spec.join_name.split('/')[0]
-        file = f'{CACHE_DIR}/{file_prefix}/table_col_min_max.npy'
+        file = f'{self.join_spec.cache_dir}/{file_prefix}/table_col_min_max.npy'
         if os.path.exists(file):
             print(f'Loading table_col_min_max from {file}')
             table_col_min_max = np.load(file, allow_pickle=True).item()
@@ -536,7 +536,7 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
 
     def sampler_distribution(self):
         file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
-        if os.path.exists(f'{CACHE_DIR}/{file_prefix}/distribution_raw.npy'):
+        if os.path.exists(f'{self.join_iter_dataset.join_spec.cache_dir}/{file_prefix}/distribution_raw.npy'):
             return
         # for i in range(300):
         self.join_iter_dataset.sampler.distribution_sample = 100000
@@ -606,5 +606,5 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
     def save_distribution_to_file(self):
         # 将self.distribution保存到文件中
         file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
-        np.save(f'{CACHE_DIR}/{file_prefix}/distribution_raw.npy', self.distribution)
+        np.save(f'{self.join_iter_dataset.join_spec.cache_dir}/{file_prefix}/distribution_raw.npy', self.distribution)
         self.save_distribution = False
