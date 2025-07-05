@@ -281,13 +281,13 @@ class FactorizedSampler(object):
         full_sample = self._rearrange_columns(full_sample)
         full_sample.replace(NULL, np.nan, inplace=True)
         return full_sample
-    
+
     def get_table_dt(self, t):
         for dt in self.dt_actors:
             if dt.table == t:
                 return dt
         return None
-    
+
     def get_min_max(self):
         file_prefix = self.join_spec.join_name.split('/')[0]
         file = f'{self.join_spec.cache_dir}/{file_prefix}/table_col_min_max.npy'
@@ -320,7 +320,7 @@ class FactorizedSampler(object):
         for table in self.sampling_tables_ordering:
             jct_actor = self.jct_actors[table]
             dt = self.get_table_dt(table)
-            df = dt.df      
+            df = dt.df
             table_join_key = jct_actor.table_join_key
             filtered_jct = jct_actor.jct[table_join_key][jct_actor.jct[table_join_key] != -1]
             joint_df = df[df[table_join_key].isin(filtered_jct)]
@@ -342,7 +342,7 @@ class FactorizedSampler(object):
                 ranges.append((start, prev))
                 range_mask[col] = ranges
 
-        return range_mask  
+        return range_mask
 
 
 class FactorizedSamplerIterDataset(SamplerBasedIterDataset):
@@ -551,13 +551,13 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
         self.save_distribution_to_file()
 
     def get_distribution(self):
-         if not self.save_distribution:
-            return 
+        if not self.save_distribution:
+            return
         # self.buffer按照列的值存在self.distribution中
-         for col in range(self.buffer.shape[1]):
+        for col in range(self.buffer.shape[1]):
             column_values = self.buffer[:, col]
             counts = np.bincount(column_values, minlength=len(self.distribution[col]))
-        
+
             self.distribution[col] += counts
 
     def cal_distribution(self):
@@ -601,8 +601,7 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
                             fact_col.name, sort=True).size().reset_index(name='size')
                     distribution.append(fact_data['size'].values)
         return distribution
-    
-    
+
     def save_distribution_to_file(self):
         # 将self.distribution保存到文件中
         file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
