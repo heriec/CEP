@@ -61,6 +61,7 @@
     "_load_samples": null,
     "num_orderings": 1,
     "num_dmol": 0,
+    "cache_dir": "./cache",
     "init_full_data_sampler": true,
     "domain_prune": true
 }
