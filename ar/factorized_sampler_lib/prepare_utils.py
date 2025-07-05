@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 import ray
 
-from ar.common import CACHE_DIR
 from ar.factorized_sampler_lib import data_utils, rustlib
 from ar import join_utils
 
@@ -17,9 +16,9 @@ NULL = -1
 
 
 @ray.remote
-def get_first_jct(join_name, table, base_count_table):
+def get_first_jct(cache_dir, join_name, table, base_count_table):
 
-    @data_utils.save_result(f"{table}.jct", join_name,
+    @data_utils.save_result(cache_dir, f"{table}.jct", join_name,
                             f"join count table of `{table}`")
     def work(table, base_count_table):
         log.info(f"Creating join count table for `{table}`.")
@@ -31,9 +30,9 @@ def get_first_jct(join_name, table, base_count_table):
 
 
 @ray.remote
-def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
+def get_jct(cache_dir, table, base_count_table, dependencies, dependency_jcts, join_spec):
 
-    @data_utils.save_result(f"{table}.jct", join_spec.join_name,
+    @data_utils.save_result(cache_dir, f"{table}.jct", join_spec.join_name,
                             f"join count table of `{table}`")
     def work(table, bct, dependencies, dependency_jcts, join_spec):
         """
@@ -107,9 +106,10 @@ def get_jct(table, base_count_table, dependencies, dependency_jcts, join_spec):
 
 
 def get_join_count_tables(join_spec):
+    cache_dir = join_spec.cache_dir
     base_count_tables_dict = {
-        table: get_base_count_table.remote(
-            join_spec.join_name, table, join_spec.load_table_prefix[i], keys)
+        table: get_base_count_table.remote(cache_dir,
+                                           join_spec.join_name, table, join_spec.load_table_prefix[i], keys)
         for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     join_count_tables_dict = {}
@@ -117,24 +117,24 @@ def get_join_count_tables(join_spec):
     for table in join_utils.get_bottom_up_table_ordering(join_spec):
         dependencies = list(join_spec.join_tree.neighbors(table))
         if len(dependencies) == 0:
-            jct = get_first_jct.remote(join_spec.join_name, table,
+            jct = get_first_jct.remote(cache_dir, join_spec.join_name, table,
                                        base_count_tables_dict[table])
         else:
             bct = base_count_tables_dict[table]
             dependency_jcts = [join_count_tables_dict[d] for d in dependencies]
-            jct = get_jct.remote(table, bct, dependencies, dependency_jcts,
+            jct = get_jct.remote(cache_dir, table, bct, dependencies, dependency_jcts,
                                  join_spec)
         join_count_tables_dict[table] = jct
     return join_count_tables_dict
 
 
 @ray.remote
-def get_base_count_table(join_name, table, load_table, keys):
+def get_base_count_table(cache_dir, join_name, table, load_table, keys):
 
-    @data_utils.save_result(f"{table}.bct", join_name,
+    @data_utils.save_result(cache_dir, f"{table}.bct", join_name,
                             f"base count table of `{table}`")
     def work(table, keys):
-        df = data_utils.load_table(table,
+        df = data_utils.load_table(cache_dir, table,
                                    load_table,
                                    join_name,
                                    usecols=keys,
@@ -177,7 +177,7 @@ def get_join_key_groups(table, jcts, join_spec):
         indices[NULL] = null_set.index.values
     indices = {(k,): v for k, v in indices.items()}
     weights = jct[f"{table}.weight"].values
-    rustlib.prepare_indices(f"{join_spec.join_name}/{table}.jk.indices",
+    rustlib.prepare_indices(join_spec.cache_dir, f"{join_spec.join_name}/{table}.jk.indices",
                             indices, weights)
     return "OK"
 
@@ -188,22 +188,22 @@ def get_primary_key_groups(table, keys, df, join_spec):
     # Manually patch the dictionary to make sure its keys are tuples.
     if len(keys) == 1:
         indices = {(k,): v for k, v in indices.items()}
-    rustlib.prepare_indices(f"{join_spec.join_name}/{table}.pk.indices",
+    rustlib.prepare_indices(join_spec.cache_dir, f"{join_spec.join_name}/{table}.pk.indices",
                             indices, None)
     return "OK"
 
 
 @ray.remote
-def load_data_table(table, load_table, save_dir, join_keys):
+def load_data_table(cache_dir, table, load_table, save_dir, join_keys):
 
-    return data_utils.load_table(table, load_table, save_dir,
+    return data_utils.load_table(cache_dir, table, load_table, save_dir,
                                  dtype={k: pd.Int64Dtype() for k in join_keys})
 
 
 def check_required_files(join_spec):
     for table in join_spec.join_tables:
         for f in [f"{table}.jct", f"{table}.pk.indices"]:
-            path = os.path.join(CACHE_DIR, join_spec.join_name, f)
+            path = os.path.join(join_spec.cache_dir, join_spec.join_name, f)
             if not os.path.exists(path):
                 return False
     return True
@@ -253,8 +253,8 @@ def prepare(join_spec):
     jcts = get_join_count_tables(join_spec)
     dts = {
         # 这里重新读取了csv文件
-        table: load_data_table.remote(
-            table, join_spec.load_table_prefix[i], join_spec.join_name, keys)
+        table: load_data_table.remote(join_spec.cache_dir,
+                                      table, join_spec.load_table_prefix[i], join_spec.join_name, keys)
         for i, (table, keys) in enumerate(join_spec.join_keys.items())
     }
     jk_groups_weights = {

@@ -7,7 +7,6 @@ import glog as log
 import numpy as np
 import pandas as pd
 
-from ar.common import CACHE_DIR
 from ar import datasets
 
 
@@ -23,24 +22,24 @@ TOY_TABLES = {
 }
 
 
-def load(filename, description):
-    save_path = os.path.join(CACHE_DIR, filename)
+def load(cache_dir, filename, description):
+    save_path = os.path.join(cache_dir, filename)
     log.info(f"Loading cached {description} from {save_path}")
     return pd.read_feather(save_path)
 
 
-def save_result(filename, subdir=None, description="result"):
+def save_result(cache_dir, filename, subdir=None, description="result"):
 
     def decorator(func):
 
         @wraps(func)
         def wrapper(*fargs, **kwargs):
-            os.makedirs(CACHE_DIR, exist_ok=True)
+            os.makedirs(cache_dir, exist_ok=True)
             if subdir is not None:
-                os.makedirs(os.path.join(CACHE_DIR, subdir), exist_ok=True)
-                save_path = os.path.join(CACHE_DIR, subdir, filename)
+                os.makedirs(os.path.join(cache_dir, subdir), exist_ok=True)
+                save_path = os.path.join(cache_dir, subdir, filename)
             else:
-                save_path = os.path.join(CACHE_DIR, filename)
+                save_path = os.path.join(cache_dir, filename)
             if os.path.exists(save_path):
                 log.info(f"Loading cached {description} from {save_path}")
                 ret = pd.read_feather(save_path)
@@ -56,7 +55,7 @@ def save_result(filename, subdir=None, description="result"):
     return decorator
 
 
-def load_table(table, load_table, save_dir, data_dir="datasets/job", **kwargs):
+def load_table(cache_dir, table, load_table, save_dir, data_dir="datasets/job", **kwargs):
     if table in TOY_TABLES:
         return TOY_TABLES[table]
 
@@ -67,7 +66,7 @@ def load_table(table, load_table, save_dir, data_dir="datasets/job", **kwargs):
     if usecols is None:
         usecols = ["ALL"]
 
-    @save_result("{}-{}.df".format(table, "-".join(usecols)), subdir=save_dir,
+    @save_result(cache_dir, "{}-{}.df".format(table, "-".join(usecols)), subdir=save_dir,
                  description=f"dataframe of `{table}`")
     def work():
         print(table, kwargs)

@@ -238,8 +238,8 @@ class SamplerBasedIterDataset(IterableDataset):
     def get_mean_and_std(self):
         """Returns the mean and std of the sampled data."""
         file_prefix = self.join_spec.join_name.split('/')[0]
-        mean_file = os.path.join(CACHE_DIR, file_prefix, f'{self.do_discretize}_mean.npy')
-        std_file = os.path.join(CACHE_DIR, file_prefix, f'{self.do_discretize}_std.npy')
+        mean_file = os.path.join(self.join_spec.cache_dir, file_prefix, f'{self.do_discretize}_mean.npy')
+        std_file = os.path.join(self.join_spec.cache_dir, file_prefix, f'{self.do_discretize}_std.npy')
         if os.path.exists(mean_file) and os.path.exists(std_file):
             _mean = np.load(mean_file)
             _std = np.load(std_file)
@@ -305,7 +305,7 @@ class SamplerBasedIterDataset(IterableDataset):
 
     def save_distribution_to_file(self):
         file_prefix = self.join_spec.join_name.split('/')[0]
-        np.save(f'{CACHE_DIR}/{file_prefix}/distribution_raw_no_discretize.npy', self.distribution)
+        np.save(f'{self.join_spec.cache_dir}/{file_prefix}/distribution_raw_no_discretize.npy', self.distribution)
         self.save_distribution = False
 
     def get_next(self, do_discretize=True):

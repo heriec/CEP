@@ -122,7 +122,7 @@ class FaceUnlearning(Face):
                 if self.init_remain_data_sampler:
                     table.cardinality = self.train_data.sampler.join_card
                 else:
-                    join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/remain/join_card'
+                    join_card_file = f'{self.cache_dir}/{join_spec.join_name}/remain/join_card'
                     if os.path.exists(join_card_file):
                         table.cardinality = int(open(join_card_file).read())
                     else:
@@ -246,8 +246,8 @@ class FaceUnlearning(Face):
         join_name = join_spec.join_name
         split = join_name.split('-')
         folder_name = '-'.join([split[0], split[1], split[3]])
-        mean_file = os.path.join(common.CACHE_DIR, folder_name, f'{self.do_discretize}_mean.npy')
-        std_file = os.path.join(common.CACHE_DIR, folder_name, f'{self.do_discretize}_std.npy')
+        mean_file = os.path.join(self.cache_dir, folder_name, f'{self.do_discretize}_mean.npy')
+        std_file = os.path.join(self.cache_dir, folder_name, f'{self.do_discretize}_std.npy')
         if os.path.exists(mean_file) and os.path.exists(std_file):
             mean = np.load(mean_file)
             std = np.load(std_file)
@@ -259,7 +259,7 @@ class FaceUnlearning(Face):
         join_name = join_spec.join_name
         split = join_name.split('-')
         folder_name = '-'.join([split[0], split[1], split[3]])
-        min_max_file = os.path.join(common.CACHE_DIR, folder_name, 'table_col_min_max.npy')
+        min_max_file = os.path.join(self.cache_dir, folder_name, 'table_col_min_max.npy')
         if os.path.exists(min_max_file):
             min_max = np.load(min_max_file, allow_pickle=True).item()
             print('Loaded full dataset min and max from:', min_max_file)
@@ -414,7 +414,7 @@ class FaceUnlearning(Face):
         full_integration_domain = torch.tensor(z, dtype=torch.float64)
         domain_starts = full_integration_domain[:, 0]
         domain_sizes = full_integration_domain[:, 1] - domain_starts
-        v = os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
+        v = os.path.join(self.cache_dir, self.join_spec.join_name, f"vegas.pickle")
         # if os.path.exists(v):
         #     f = open(v, 'rb')
         #     target_map = pickle.load(f)
@@ -448,7 +448,7 @@ class FaceUnlearning(Face):
 
         print('result is ', result)
         target_map = vegas.map
-        f = open(os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
+        f = open(os.path.join(self.cache_dir, self.join_spec.join_name, f"vegas.pickle"), 'wb')
         pickle.dump(target_map, f)
         return target_map, domain_starts, domain_sizes
 
@@ -534,7 +534,7 @@ class FaceUnlearning(Face):
             self, 'ul_method') and self.ul_method else ""
         csv_file = f'face_{str(est)}{ul_method_part}.csv'
         csv_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, csv_file)
+            self.cache_dir, self.join_spec.join_name, csv_file)
         df.to_csv(csv_path, index=False)
 
         print(est, "max", np.max(errs), "99th", np.quantile(errs, 0.99), "95th", np.quantile(errs, 0.95), "median", np.quantile(errs, 0.5))
@@ -610,7 +610,7 @@ class FaceUnlearning(Face):
             self, 'ul_method') and self.ul_method else ""
         csv_file = f'{str(est)}{ul_method_part}_reverse.csv'
         csv_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, csv_file)
+            self.cache_dir, self.join_spec.join_name, csv_file)
         df.to_csv(csv_path, index=False)
 
         return results
@@ -869,7 +869,7 @@ class FaceUnlearning(Face):
     def save_result_json(self, returns, eval=False):
         result_file = self.get_method_name(eval=eval)
         result_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, result_file)
+            self.cache_dir, self.join_spec.join_name, result_file)
         pre_results = {}
         if os.path.exists(result_path):
             with open(result_path, "r") as f:

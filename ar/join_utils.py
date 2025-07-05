@@ -9,7 +9,6 @@ import re
 import hashlib
 import networkx as nx
 
-from ar.common import CACHE_DIR
 from ar.datasets import unlearningTableName
 
 # If join_graph is null, it will be deduced from join_keys.
@@ -20,7 +19,7 @@ from ar.datasets import unlearningTableName
 
 
 class JoinSpec:
-    def __init__(self, data_dir, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, filters={}):
+    def __init__(self, data_dir, join_tables, join_keys, join_clauses, join_graph, join_tree, join_root, join_how, join_name, cache_dir, filters={}):
         self.data_dir = data_dir
         self.join_tables = join_tables
         self.join_keys = join_keys
@@ -30,11 +29,12 @@ class JoinSpec:
         self.join_root = join_root
         self.join_how = join_how
         self.join_name = join_name
+        self.cache_dir = cache_dir
         self.filters = filters
         self.load_table_prefix = []
         self.load_remain_table_prefix = []
         self.load_deleted_table_prefix = []
-        cache_folder = os.path.join(CACHE_DIR, self.join_name)
+        cache_folder = os.path.join(cache_dir, self.join_name)
         # 生成一个json存在这个文件夹下
         if not os.path.exists(cache_folder):
             os.makedirs(cache_folder)
@@ -142,6 +142,7 @@ def get_join_spec(config):
         join_root=config["join_root"],
         join_how=config["join_how"],
         join_name="{}-{}".format(config.get("join_name"), join_hash),
+        cache_dir=config["cache_dir"],
     )
 
 
@@ -174,5 +175,6 @@ def get_unlearning_join_spec(config):
         join_how=config["join_how"],
         join_name="{}-unlearning-{}-{}".format(
             config.get("join_name"), join_hash, filter_hash),
+        cache_dir=config["cache_dir"],
         filters=filters
     )

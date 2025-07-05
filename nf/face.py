@@ -248,7 +248,7 @@ class Face(tune.Trainable):
             loaded_tables = []
             for t in self.join_tables:
                 print('Loading', t)
-                table = datasets.LoadDataset(t, use_cols=self.use_cols)
+                table = datasets.LoadDataset(t, data_dir=self.data_dir, use_cols=self.use_cols)
                 table.data.info()
                 loaded_tables.append(table)
             if len(self.join_tables) > 1:
@@ -267,7 +267,7 @@ class Face(tune.Trainable):
                 if hasattr(self, 'init_remain_data_sampler') and self.init_remain_data_sampler:
                     table.cardinality = self.train_data.sampler.join_card
                 else:
-                    join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/join_card'
+                    join_card_file = f'{self.cache_dir}/{join_spec.join_name}/join_card'
                     if os.path.exists(join_card_file):
                         table.cardinality = int(open(join_card_file).read())
                     else:
@@ -466,7 +466,7 @@ class Face(tune.Trainable):
         full_integration_domain = torch.tensor(z, dtype=torch.float64)
         domain_starts = full_integration_domain[:, 0]
         domain_sizes = full_integration_domain[:, 1] - domain_starts
-        v = os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle")
+        v = os.path.join(self.cache_dir, self.join_spec.join_name, f"vegas.pickle")
         # if os.path.exists(v):
         #     f = open(v, 'rb')
         #     target_map = pickle.load(f)
@@ -499,7 +499,7 @@ class Face(tune.Trainable):
 
         print('result is ', result)
         target_map = vegas.map
-        f = open(os.path.join(common.CACHE_DIR, self.join_spec.join_name, f"vegas.pickle"), 'wb')
+        f = open(os.path.join(self.cache_dir, self.join_spec.join_name, f"vegas.pickle"), 'wb')
         pickle.dump(target_map, f)
         return target_map, domain_starts, domain_sizes
 
@@ -745,7 +745,7 @@ class Face(tune.Trainable):
             self, 'ul_method') and self.ul_method else ""
         csv_file = f'face_{str(est)}{ul_method_part}.csv'
         csv_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, csv_file)
+            self.cache_dir, self.join_spec.join_name, csv_file)
         df.to_csv(csv_path, index=False)
 
         print(est, "max", np.max(errs), "99th", np.quantile(errs, 0.99), "95th", np.quantile(errs, 0.95), "median", np.quantile(errs, 0.5))
@@ -755,7 +755,7 @@ class Face(tune.Trainable):
     def save_result_json(self, returns):
         result_file = f"result_face__{self.epochs}.json"
         result_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, result_file)
+            self.cache_dir, self.join_spec.join_name, result_file)
         pre_results = {}
         if os.path.exists(result_path):
             with open(result_path, "r") as f:

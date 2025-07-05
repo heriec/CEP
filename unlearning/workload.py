@@ -9,7 +9,7 @@ from ar import common, datasets, sql
 
 def filteredWorkload(queries_csv, join_spec):
     workload_name = queries_csv.split('/')[-1]
-    new_file = os.path.join(common.CACHE_DIR, join_spec.join_name, workload_name)
+    new_file = os.path.join(join_spec.cache_dir, join_spec.join_name, workload_name)
     if os.path.exists(new_file):
         return new_file
     queries = sql.JobToQuery(queries_csv, use_alias_keys=False)

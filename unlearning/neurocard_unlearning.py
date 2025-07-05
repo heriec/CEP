@@ -135,7 +135,7 @@ class NeuroCardUnlearning(NeuroCard):
                 if self.init_remain_data_sampler:
                     table.cardinality = self.train_data.join_iter_dataset.sampler.join_card if self.factorize else self.train_data.sampler.join_card
                 else:
-                    join_card_file = f'{common.CACHE_DIR}/{join_spec.join_name}/remain/join_card'
+                    join_card_file = f'{self.cache_dir}/{join_spec.join_name}/remain/join_card'
                     if os.path.exists(join_card_file):
                         table.cardinality = int(open(join_card_file).read())
                     else:
@@ -479,7 +479,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self, 'ul_method') and self.ul_method else ""
                 csv_file = f'{str(est)}{ul_method_part}.csv'
                 csv_path = os.path.join(
-                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                    self.cache_dir, self.join_spec.join_name, csv_file)
                 df.to_csv(csv_path, index=False)
 
         return results
@@ -536,7 +536,7 @@ class NeuroCardUnlearning(NeuroCard):
                     self, 'ul_method') and self.ul_method else ""
                 csv_file = f'{str(est)}{ul_method_part}_reverse.csv'
                 csv_path = os.path.join(
-                    common.CACHE_DIR, self.join_spec.join_name, csv_file)
+                    self.cache_dir, self.join_spec.join_name, csv_file)
                 df.to_csv(csv_path, index=False)
 
         return results
@@ -852,7 +852,7 @@ class NeuroCardUnlearning(NeuroCard):
     def save_result_json(self, returns, eval=False):
         result_file = self.get_method_name(eval=eval)
         result_path = os.path.join(
-            common.CACHE_DIR, self.join_spec.join_name, result_file)
+            self.cache_dir, self.join_spec.join_name, result_file)
         pre_results = {}
         if os.path.exists(result_path):
             with open(result_path, "r") as f:
