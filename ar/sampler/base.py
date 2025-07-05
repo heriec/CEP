@@ -220,7 +220,7 @@ class SamplerBasedIterDataset(IterableDataset):
             # 为了支持 face模型没有对nan进行处理 后续处理为 mean填充
             # sampled_df.fillna(0, inplace=True)
             for i in range(len(self.columns_in_join())):
-                sampled_df.iloc[:, i] = sampled_df.iloc[:, i].fillna(self.mean[i])
+                sampled_df.iloc[:, i] = sampled_df.iloc[:, i].fillna(sampled_df.iloc[:, i].mean())
             self.buffer = sampled_df.values
 
         # @+++ do_normalizing
