@@ -19,6 +19,7 @@ else
     git clone git@github.com:electrum/tpch-dbgen.git
 fi
 cd tpch-dbgen
+rm -rf *.tbl
 if [ -f "dbgen" ]; then
     echo "dbgen directory already exists, skipping make."
 else
@@ -27,6 +28,6 @@ else
     make
 fi
 ./dbgen -s 10
-mv *.tbl $data_dir
+mv *.tbl ../
 cd $pwd
 python read_tpch.py
