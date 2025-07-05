@@ -1,0 +1,16 @@
+{
+    "customer": {
+        "type": "range_full",
+        "att": "c_mktsegment",
+        "frac": 0.5,
+        "min_val": 0,
+        "max_val": 1
+    },
+    "orders": {
+        "type": "range_full",
+        "att": "o_orderpriority",
+        "frac": 0.5,
+        "min_val": 3,
+        "max_val": 3
+    }
+}

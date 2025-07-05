@@ -1,0 +1,30 @@
+{
+    "customer": {
+        "type": "range_full",
+        "att": "c_nationkey",
+        "frac": 0.5,
+        "min_val": 9,
+        "max_val": 11
+    },
+    "orders": {
+        "type": "range_full",
+        "att": "o_orderpriority",
+        "frac": 0.5,
+        "min_val": 3,
+        "max_val": 3
+    },
+    "lineitem": {
+        "type": "range_full",
+        "att": "l_shipmode",
+        "frac": 0.5,
+        "min_val": 5,
+        "max_val": 5
+    },
+    "part": {
+        "type": "range_full",
+        "att": "p_brand",
+        "frac": 0.5,
+        "min_val": 12,
+        "max_val": 12
+    }
+}
