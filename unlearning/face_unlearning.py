@@ -1,8 +1,10 @@
 """Tune-integrated training script for parallel experiments."""
 
 
+import collections
 import copy
 from functools import partial
+import glob
 import json
 import os
 import pickle
@@ -161,8 +163,8 @@ class FaceUnlearning(Face):
         self.model = model
 
         if hasattr(self, 'pre_model') and self.pre_model:
-            model.load_state_dict(torch.load(self.pre_model))
-            print('Loaded pre_model:', self.pre_model)
+            model.load_state_dict(torch.load(self.pre_model[self.join_name]))
+            print('Loaded pre_model:', self.pre_model[self.join_name])
 
         if self.use_data_parallel:
             self.model = utils.DataParallelPassthrough(self.model)
@@ -245,7 +247,7 @@ class FaceUnlearning(Face):
     def LoadFullDatasetMeanStd(self, join_spec):
         join_name = join_spec.join_name
         split = join_name.split('-')
-        folder_name = '-'.join([split[0], split[1], split[3]])
+        folder_name = '-'.join([split[0], split[1], split[3]]) if len(split) > 4 else '-'.join([split[0], split[2]])
         mean_file = os.path.join(self.cache_dir, folder_name, f'{self.do_discretize}_mean.npy')
         std_file = os.path.join(self.cache_dir, folder_name, f'{self.do_discretize}_std.npy')
         if os.path.exists(mean_file) and os.path.exists(std_file):
@@ -258,7 +260,7 @@ class FaceUnlearning(Face):
     def LoadFullDatasetMinMax(self, join_spec):
         join_name = join_spec.join_name
         split = join_name.split('-')
-        folder_name = '-'.join([split[0], split[1], split[3]])
+        folder_name = '-'.join([split[0], split[1], split[3]]) if len(split) > 4 else '-'.join([split[0], split[2]])
         min_max_file = os.path.join(self.cache_dir, folder_name, 'table_col_min_max.npy')
         if os.path.exists(min_max_file):
             min_max = np.load(min_max_file, allow_pickle=True).item()
@@ -812,6 +814,39 @@ class FaceUnlearning(Face):
             print("use train time:", self.train_time)
         self.save_result_json(returns)
         return returns
+    
+    def LoadCheckpoint(self):
+        all_ckpts = glob.glob(self.checkpoint_to_load[self.dataset])
+        msg = 'No ckpt found or use tune.grid_search() for >1 ckpts.'
+        assert len(all_ckpts) == 1, msg
+        loaded = torch.load(all_ckpts[0])
+        try:
+            self.model.load_state_dict(loaded)
+        except RuntimeError as e:
+            # Backward compatibility: renaming.
+            def Rename(state_dict):
+                new_state_dict = collections.OrderedDict()
+                for key, value in state_dict.items():
+                    new_key = key
+                    if key.startswith('embedding_networks'):
+                        new_key = key.replace('embedding_networks',
+                                              'embeddings')
+                    new_state_dict[new_key] = value
+                return new_state_dict
+
+            loaded = Rename(loaded)
+
+            modules = list(self.model.net.children())
+            if len(modules) < 2 or not isinstance(modules[-2], torch.nn.ReLU):
+                raise e
+            # Try to load checkpoints created prior to a 7/28/20 fix where
+            # there's an activation missing.
+            print('Try loading without ReLU before output layer.')
+            modules.pop(-2)
+            self.model.net = torch.nn.Sequential(*modules)
+            self.model.load_state_dict(loaded)
+
+        print('Loaded ckpt from', all_ckpts[0])
 
     def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:

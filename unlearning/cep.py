@@ -13,7 +13,7 @@ def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, d
     remain_dataset.sampler_distribution()
     mins = remain_dataset.get_order_mins()
     split = join_name.split('-')
-    folder_name = '-'.join([split[0], split[1], split[3]])
+    folder_name = '-'.join([split[0], split[1], split[3]]) if len(split) > 4 else '-'.join([split[0], split[2]])
 
     distribution = np.load(f"./cache/{folder_name}/distribution_raw_no_discretize.npy", allow_pickle=True)
     dis = []

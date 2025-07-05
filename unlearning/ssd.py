@@ -24,7 +24,7 @@ class LargeWeightUnstructured(prune.BasePruningMethod):
 def calc_importance(model, remain_dataset, deleted_dataset, remain_score_dict, deleted_score_dict, join_name):
     remain_dataset.sampler_distribution()
     split = join_name.split('-')
-    folder_name = '-'.join([split[0], split[1], split[3]])
+    folder_name = '-'.join([split[0], split[1], split[3]]) if len(split) > 4 else '-'.join([split[0], split[2]])
 
     distribution = np.load(f"./cache/{folder_name}/distribution_raw.npy", allow_pickle=True)
     dis = []

@@ -1,7 +1,9 @@
 """Tune-integrated training script for parallel experiments."""
 
 
+import collections
 import copy
+import glob
 import json
 import os
 import pprint
@@ -76,7 +78,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         # New datasets should be loaded here.
         assert self.dataset in ['imdb', 'tpch']
-        if self.dataset in ['job-light', 'tpch']:
+        if self.dataset in ['imdb', 'tpch']:
             print('Training on Join({})'.format(self.join_tables))
             loaded_tables = []
             deleted_tables = []
@@ -177,8 +179,8 @@ class NeuroCardUnlearning(NeuroCard):
         self.model = model
 
         if hasattr(self, 'pre_model') and self.pre_model:
-            model.load_state_dict(torch.load(self.pre_model))
-            print('Loaded pre_model:', self.pre_model)
+            model.load_state_dict(torch.load(self.pre_model[self.join_name]))
+            print('Loaded pre_model:', self.pre_model[self.join_name])
         if self.checkpoint_to_load:
             if self.ul_method == 'ssd':
                 check_sparsity(self.model)
@@ -786,6 +788,39 @@ class NeuroCardUnlearning(NeuroCard):
                         do_fanout_scaling=do_fanout_scaling,
                         col_p_mask=col_p_mask))
         return estimators
+    
+    def LoadCheckpoint(self):
+        all_ckpts = glob.glob(self.checkpoint_to_load[self.dataset])
+        msg = 'No ckpt found or use tune.grid_search() for >1 ckpts.'
+        assert len(all_ckpts) == 1, msg
+        loaded = torch.load(all_ckpts[0])
+        try:
+            self.model.load_state_dict(loaded)
+        except RuntimeError as e:
+            # Backward compatibility: renaming.
+            def Rename(state_dict):
+                new_state_dict = collections.OrderedDict()
+                for key, value in state_dict.items():
+                    new_key = key
+                    if key.startswith('embedding_networks'):
+                        new_key = key.replace('embedding_networks',
+                                              'embeddings')
+                    new_state_dict[new_key] = value
+                return new_state_dict
+
+            loaded = Rename(loaded)
+
+            modules = list(self.model.net.children())
+            if len(modules) < 2 or type(modules[-2]) != torch.nn.ReLU:
+                raise e
+            # Try to load checkpoints created prior to a 7/28/20 fix where
+            # there's an activation missing.
+            print('Try loading without ReLU before output layer.')
+            modules.pop(-2)
+            self.model.net = torch.nn.Sequential(*modules)
+            self.model.load_state_dict(loaded)
+
+        print('Loaded ckpt from', all_ckpts[0])
 
     def save_checkpoint(self, tmp_checkpoint_dir):
         if self.checkpoint_to_load or not self.save_checkpoint_at_end:
