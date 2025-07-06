@@ -102,7 +102,7 @@ class FaceUnlearning(Face):
                     self.train_data = self.full_data
                     # fix: 因为不需要 离散化，所以走else，然后需要填充nan，但是这里就是为了获取mean和std，造成嵌套问题
                     # 所以这里先用 full data的mean和std
-                    self.train_data.set_mean_and_std(*self.LoadFullDatasetMeanStd(join_spec))
+                    # self.train_data.set_mean_and_std(*self.LoadFullDatasetMeanStd(join_spec))
                     self.mean, self.std = self.train_data.get_mean_and_std()
                 else:
                     join_spec, join_iter_remain_dataset, DELETED_join_iter_dataset_map, table = self.MakeSamplerDatasetLoaderFilter(
