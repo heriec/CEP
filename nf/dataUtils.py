@@ -211,11 +211,15 @@ class DataWrapper():
         for i, query in enumerate(queries):
             q = self.getLegalRangeQuery(query)
             flag = True
-            for l, r in q:
+            for j, (l, r) in enumerate(q):
                 if l > r:
                     raise ValueError(f"Invalid range {l} >= {r} for query {query}")
                 elif l == r:
                     print(f"Warning: Range {l} == {r} for query {query}, this may lead to no results. remove this query {i}")
+                    flag = False
+                    break
+                elif l < (self.Mins[j] - self.mean[j]) / self.std[j] or r > (self.Maxs[j] + self.delta[j] - self.mean[j]) / self.std[j]:
+                    print(f"Warning: Range {l} or {r} out of bounds for query {query}, remove this query {i}")
                     flag = False
                     break
             if flag:
