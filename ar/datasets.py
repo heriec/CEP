@@ -102,7 +102,6 @@ class JoinOrderBenchmark(object):
             'movie_info': [],
             # @+++ tpc-h
             'customer': ['c_nationkey'],
-            'lineitem': ['l_quantity'],
             'part': ['p_brand', 'p_container '],
 
         })
