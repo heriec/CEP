@@ -59,40 +59,38 @@ if __name__ == '__main__':
 
     num_gpus = args.gpus if torch.cuda.is_available() else 0
     num_cpus = args.cpus
-
-    tune_config = {
-        'run': NeuroCardUnlearning if args.model == 'neurocard' else FaceUnlearning,
-        'checkpoint_at_end': True,
-        'checkpoint_freq': 1,
-        'resources_per_trial': {
-            'gpu': num_gpus,
-            'cpu': num_cpus,
-        },
-    }
     experiments = {}
     for experiment_name in args.run:
         config = load_dataset_config(experiment_name)
         config['cwd'] = os.getcwd()
-        for filter in args.filter:
-            config['filters'] = load_filter_config(filter)
-            for method in args.ul_method:
-                cur_config = copy.deepcopy(config)
-                name = f'{method}-{filter}'
-                mode = 'online' if True else 'offline'
-                project = f'{experiment_name}-{args.model}'
-                eval_config = load_eval_config(method, args.model, {}) if args.eval else {}
-                experiments[name] = {
-                    **tune_config,
-                    'config': {
-                        'name': name,
-                        'project': project,
-                        'mode': mode,
-                        **cur_config,
-                        **load_model_config(args.model),
-                        **load_unlearning_config(method, args.model, {}),
-                        **eval_config,
-                        **single_addition_config(name, num_gpus, num_cpus)
-                    },
-                }
+        models = args.model if isinstance(args.model, list) else [args.model]
+        for model in models:
+            for filter in args.filter:
+                config['filters'] = load_filter_config(filter)
+                for method in args.ul_method:
+                    cur_config = copy.deepcopy(config)
+                    name = f'{method}-{filter}'
+                    mode = 'online' if True else 'offline'
+                    project = f'{experiment_name}-{model}'
+                    eval_config = load_eval_config(method, model, {}) if args.eval else {}
+                    experiments[name] = {
+                        'run': NeuroCardUnlearning if model == 'neurocard' else FaceUnlearning,
+                        'checkpoint_at_end': True,
+                        'checkpoint_freq': 1,
+                        'resources_per_trial': {
+                            'gpu': num_gpus,
+                            'cpu': num_cpus,
+                        },
+                        'config': {
+                            'name': name,
+                            'project': project,
+                            'mode': mode,
+                            **cur_config,
+                            **load_model_config(model),
+                            **load_unlearning_config(method, model, {}),
+                            **eval_config,
+                            **single_addition_config(name, num_gpus, num_cpus)
+                        },
+                    }
 
     tune.run_experiments(experiments, concurrent=True)
