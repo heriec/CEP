@@ -18,7 +18,7 @@ part = load_tbl(f'{pre_path}part.tbl', part_cols)
 
 customer_sub = customer[['c_custkey', 'c_nationkey', 'c_mktsegment']]
 orders_sub = orders[['o_orderkey', 'o_custkey', 'o_orderpriority']]
-lineitem_sub = lineitem[['l_orderkey', 'l_partkey', 'l_returnflag', 'l_linestatus', 'l_shipmode', 'l_quantity']]
+lineitem_sub = lineitem[['l_orderkey', 'l_partkey', 'l_returnflag', 'l_linestatus', 'l_shipmode']]
 part_sub = part[['p_partkey', 'p_brand', 'p_container']]
 
 
