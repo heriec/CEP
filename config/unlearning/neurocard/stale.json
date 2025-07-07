@@ -1,7 +1,7 @@
 {
     "ul_method": "stale",
     "epochs": 1,
-    "pre_model": {
+    "checkpoint_to_load": {
         "job-light": "./models/imdb-3.8MB-model55.613-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-7epochs-7.17Mtups-seed0.pt",
         "tpch": "models/tpch-2.1MB-model35.142-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-100epochs-26.21Mtups-seed0.pt"
     },

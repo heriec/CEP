@@ -1,7 +1,7 @@
 {
     "ul_method": "stale",
     "epochs": 1,
-    "pre_model": {
+    "checkpoint_to_load": {
         "job-light": "./models/imdb-face-0.4MB-model3.952-150epochs-39.32Mtups-seed0.pt",
         "tpch": "models/tpch-face-0.4MB-model13.643-150epochs-39.32Mtups-seed0.pt"
     },
