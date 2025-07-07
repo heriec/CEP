@@ -9,7 +9,7 @@ customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_o
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_nationkey,>=,5#48010284
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_nationkey,>=,0,o.o_orderpriority,=,4,l.l_linestatus,=,0#5991993
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_nationkey,<=,3,p.p_container,=,33,l.l_returnflag,=,1#59195
-customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_mktsegment,=,2,l.l_returnflag,=,0,p.p_brand,<=,5#1456880
+customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_mktsegment,=,0,l.l_returnflag,=,0,p.p_brand,<=,5#1456880
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#c.c_nationkey,>=,16#21574293
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#l.l_linestatus,=,1,p.p_container,=,8,c.c_nationkey,<=,8#269493
 customer c,orders o,lineitem l,part p#c.c_custkey=o.o_custkey,o.o_orderkey=l.l_orderkey,l.l_partkey=p.p_partkey#p.p_brand,<=,12#31163923
