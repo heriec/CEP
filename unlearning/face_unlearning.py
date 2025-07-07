@@ -214,6 +214,7 @@ class FaceUnlearning(Face):
             self.train_data.setRangeOffsetFn(dw.pruneInput)
 
             # @+++ load queries_reverse
+            self.queries_reverse = self.queries_reverse + '.face'
             self.queries_reverse = filteredWorkload(
                 self.queries_reverse, self.join_spec)
             print('filter new queries from', self.queries_reverse)
