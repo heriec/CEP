@@ -216,7 +216,7 @@ class NeuroCardUnlearning(NeuroCard):
             self.queries_reverse = filteredWorkload(
                 self.queries_reverse, self.join_spec)
             print('filter new queries from', self.queries_reverse)
-            queries_job_format_reverse = sql.JobToQuery(self.queries_csv)
+            queries_job_format_reverse = sql.JobToQuery(self.queries_reverse)
             self.queries_reverse, self.oracle_cards_reverse, self.unlearning_cards_reverse = sql.UnpackQueries(
                 self.table, queries_job_format_reverse)
 
@@ -790,7 +790,7 @@ class NeuroCardUnlearning(NeuroCard):
         return estimators
     
     def LoadCheckpoint(self):
-        all_ckpts = glob.glob(self.checkpoint_to_load[self.dataset])
+        all_ckpts = glob.glob(self.checkpoint_to_load[self.join_name])
         msg = 'No ckpt found or use tune.grid_search() for >1 ckpts.'
         assert len(all_ckpts) == 1, msg
         loaded = torch.load(all_ckpts[0])
