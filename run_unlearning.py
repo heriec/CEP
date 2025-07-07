@@ -69,7 +69,7 @@ if __name__ == '__main__':
                 config['filters'] = load_filter_config(filter)
                 for method in args.ul_method:
                     cur_config = copy.deepcopy(config)
-                    name = f'{method}-{filter}'
+                    name = f'{method}-{filter}-{experiment_name}-{model}'
                     mode = 'online' if True else 'offline'
                     project = f'{experiment_name}-{model}'
                     eval_config = load_eval_config(method, model, {}) if args.eval else {}
