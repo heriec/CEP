@@ -287,6 +287,17 @@ class FactorizedSampler(object):
             if dt.table == t:
                 return dt
         return None
+    
+    def get_pre_model_min_max(self):
+        split = self.join_spec.join_name.split('-')
+        folder_name = '-'.join([split[0], split[1], split[3]]) if len(split) > 4 else '-'.join([split[0], split[2]])
+        file = f'{self.join_spec.cache_dir}/{folder_name}/table_col_min_max.npy'
+        if os.path.exists(file):
+            print(f'Loading pre-model table_col_min_max from {file}')
+            table_col_min_max = np.load(file, allow_pickle=True).item()
+            return table_col_min_max
+        raise FileNotFoundError(
+            f'Pre-model table_col_min_max file not found: {file}. Please run the pre-model script first.')
 
     def get_min_max(self):
         file_prefix = self.join_spec.join_name.split('/')[0]
