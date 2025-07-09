@@ -20,12 +20,6 @@ class FactorizedDeletedSamplerIterDataset(SamplerBasedIterDataset):
         **kwargs):
         join_spec.join_name = f"{join_spec.join_name}/deleted/{delete_table}"
         join_spec.load_table_prefix = join_spec.load_deleted_table_prefix
-        # important: join_spec is modified in place
-        join_spec.join_root = delete_table
-        # 添加特殊flag left join
-        join_spec.root_join_how = "left"
-        # 更改join_tree
-        join_spec.join_tree = utils.get_join_tree(join_spec.join_graph, delete_table)
         super().__init__(loaded_tables, join_spec, **kwargs)
 
     def _init_sampler(self):
