@@ -290,7 +290,7 @@ class SamplerBasedIterDataset(IterableDataset):
         self._sample_batch(do_discretize, False)
 
         data = self.buffer
-        col_min_max = self.sampler.get_min_max()
+        col_min_max = self.sampler.get_pre_model_min_max()
 
         self.distribution = []
         for i, col in enumerate(self.sampler.all_columns):
