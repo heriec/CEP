@@ -65,3 +65,9 @@ Configuration files for the experiments are located in the `config` directory. Y
 
 All known results are saved in the `CACHE` folder. You can check your configured `cache_dir` to locate the corresponding results and cache files. By default, the results are stored in the `cache` folder within the current directory. Different tasks generate separate subfolders for isolation.
 
+## References
+
+This repository is based on the following projects:
+- Neurocard: [GitHub Repository](https://github.com/neurocard/neurocard)
+- Face: [GitHub Repository](https://github.com/for0nething/FACE-A-Normalizing-Flow-based-Cardinality-Estimator)
+
