@@ -30,4 +30,4 @@ fi
 ./dbgen -s 10
 mv *.tbl ../
 cd $pwd
-python read_tpch.py
+python script/read_tpch.py

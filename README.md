@@ -30,7 +30,7 @@ Download datasets into the `datasets` directory:
 
 - TPC-H dataset: Run the following command to generate 10GB of data:
 ```bash
-bash tpch.sh
+bash scripts/tpch.sh
 ```
 
 ## Running Experiments
