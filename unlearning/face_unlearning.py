@@ -25,7 +25,7 @@ from ar import estimators as estimators_lib
 import ar.train_utils as train_utils
 from nf import dataUtils
 from nf.face import Face, run_epoch
-from unlearning import cep_face, freeze
+from unlearning import cep_face
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.prune import check_sparsity_face, global_prune
 from unlearning.sampler import RemainFactorizedSamplerIterDataset
@@ -667,25 +667,6 @@ class FaceUnlearning(Face):
                     lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda)
             elif self.ul_method == 'ssd':
-                mean_epoch_train_loss = run_epoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    self.train_data,
-                    upto=self.max_steps if len(self.join_tables) > 1 else None,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_s,
-                    custom_lr_lambda=self.custom_lr_lambda)
-            elif self.ul_method == 'freeze':
-                freeze.freeze_schedule(self.model, self.epoch, self.epochs)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
