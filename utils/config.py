@@ -35,8 +35,8 @@ def load_model_config(model):
     return load_config(f'model/{model}', {})
 
 def load_unlearning_config(method, model, config):
-    assert method in ['stale', 'retrain', 'negatgrad',
-                      'fine-tune', 'projected-gradient', 'prune-synflow', 'ssd', 'freeze']
+    assert method in ['stale', 'retrain',
+                      'fine-tune', 'ssd']
     return load_config(f'unlearning/{model}/{method}', config)
 
 

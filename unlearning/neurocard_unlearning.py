@@ -24,7 +24,6 @@ import ar.train_utils as train_utils
 from unlearning import cep_neurocard, freeze
 from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
-from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity, global_prune
 from unlearning.sampler import RemainFactorizedSamplerIterDataset
 from unlearning.workload import filteredWorkload
@@ -560,14 +559,9 @@ class NeuroCardUnlearning(NeuroCard):
 
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
-            if self.ul_method == 'ssd' or self.ul_method == 'freeze':
+            if self.ul_method == 'ssd':
                 check_sparsity(self.model)
                 cep_neurocard.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
-                check_sparsity(self.model)
-                # pplot(self.model, plot_neuron_distribution)
-            elif self.ul_method == 'prune-synflow':
-                check_sparsity(self.model)
-                global_prune(self.model, self.train_data, self.rate, self.prune_method)
                 check_sparsity(self.model)
                 # pplot(self.model, plot_neuron_distribution)
             if self.domain_prune:
@@ -598,87 +592,7 @@ class NeuroCardUnlearning(NeuroCard):
                     lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'negatgrad':
-                mean_epoch_train_loss = RunNegativeGradEpoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    upto=self.max_steps if len(self.join_tables) > 1 else None,
-                    remain_data=self.train_data,
-                    deleted_data=self.deleted_data,
-                    val_data=self.train_data,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_s,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing,
-                    alpha=self.alpha)
-            elif self.ul_method == 'projected-gradient':
-                mean_epoch_train_loss = RunProjectedGradientEpoch(
-                    self.model,
-                    self.opt,
-                    full_data=self.full_data,
-                    deleted_data=self.deleted_data,
-                    upto=self.max_steps,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_s,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'prune-synflow':
-                mean_epoch_train_loss = run_epoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    self.train_data,
-                    upto=self.max_steps if len(self.join_tables) > 1 else None,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_s,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing)
             elif self.ul_method == 'ssd':
-                mean_epoch_train_loss = run_epoch(
-                    'train',
-                    self.model,
-                    self.opt,
-                    self.train_data,
-                    upto=self.max_steps if len(self.join_tables) > 1 else None,
-                    batch_size=self.bs,
-                    epoch_num=self.epoch,
-                    epochs=self.epochs,
-                    log_every=100,
-                    table_bits=self.table_bits,
-                    warmups=self.warmups,
-                    loader=self.loader,
-                    constant_lr=self.constant_lr,
-                    summary_writer=self.tbx_logger._file_writer,
-                    lr_scheduler=self.lr_s,
-                    custom_lr_lambda=self.custom_lr_lambda,
-                    label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'freeze':
-                freeze.freeze_schedule(self.model, self.epoch, self.epochs)
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,
