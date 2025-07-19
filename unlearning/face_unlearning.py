@@ -25,7 +25,7 @@ from ar import estimators as estimators_lib
 import ar.train_utils as train_utils
 from nf import dataUtils
 from nf.face import Face, run_epoch
-from unlearning import cep, freeze
+from unlearning import cep_face, freeze
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
 from unlearning.prune import check_sparsity_face, global_prune
@@ -232,7 +232,7 @@ class FaceUnlearning(Face):
         if self.checkpoint_to_load:
             if self.ul_method == 'ssd':
                 check_sparsity_face(self.model)
-                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
+                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
                 check_sparsity_face(self.model)
             self.LoadCheckpoint()
 
@@ -636,7 +636,7 @@ class FaceUnlearning(Face):
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity_face(self.model)
-                cep.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
+                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
                 check_sparsity_face(self.model)
                 # pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':

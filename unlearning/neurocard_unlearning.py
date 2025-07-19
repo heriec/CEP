@@ -21,7 +21,7 @@ from ar.sampler import factorized_sampler, fair_sampler
 from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
-from unlearning import freeze, ssd
+from unlearning import cep_neurocard, freeze
 from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.method import RunNegativeGradEpoch, RunProjectedGradientEpoch
@@ -184,7 +184,7 @@ class NeuroCardUnlearning(NeuroCard):
         if self.checkpoint_to_load:
             if self.ul_method == 'ssd':
                 check_sparsity(self.model)
-                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
+                cep_neurocard.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
                 check_sparsity(self.model)
             if self.domain_prune:
                 self.train_data = restructure(self.model, self.train_data, self.table_cols_domains, self.sampler_batch_size, factorize=self.factorize)
@@ -562,7 +562,7 @@ class NeuroCardUnlearning(NeuroCard):
         if self.epoch == 0:
             if self.ul_method == 'ssd' or self.ul_method == 'freeze':
                 check_sparsity(self.model)
-                ssd.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
+                cep_neurocard.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate)
                 check_sparsity(self.model)
                 # pplot(self.model, plot_neuron_distribution)
             elif self.ul_method == 'prune-synflow':
