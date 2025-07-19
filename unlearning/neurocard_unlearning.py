@@ -21,7 +21,7 @@ from ar.sampler import factorized_sampler, fair_sampler
 from ar import estimators as estimators_lib
 from ar.neurocard import NeuroCard, run_epoch
 import ar.train_utils as train_utils
-from unlearning import cep_neurocard, freeze
+from unlearning import cep_neurocard
 from unlearning.Restructure import restructure
 from unlearning.deleted_dataset import FactorizedDeletedSamplerIterDataset
 from unlearning.prune import check_sparsity, global_prune

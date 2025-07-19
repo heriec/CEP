@@ -5,8 +5,6 @@ import torch
 from torch import nn
 from torch.nn.utils import prune
 from ar import train_utils, made
-from unlearning import sparsegpt
-from unlearning.TransTailor import filter_score
 
 
 def check_sparsity(model):
@@ -58,18 +56,6 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             prune.custom_from_mask(m, name="weight", mask=m.mask)
-    if method == "sparsegpt":
-        sparsegpt.opt_sequential(model, dataloader)
-        return
-    elif method == "filter_score":
-        score_dict = filter_score(model, dataloader)
-        prune.global_unstructured(
-            parameters=score_dict.keys(),
-            pruning_method=prune.L1Unstructured,
-            amount=ratio,
-            importance_scores=score_dict,
-        )
-        return
     for j in range(iteration_number):
 
         if method == "synflow":
