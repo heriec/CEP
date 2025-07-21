@@ -68,6 +68,6 @@ All known results are saved in the `CACHE` folder. You can check your configured
 ## References
 
 This repository is based on the following projects:
-- Neurocard: [GitHub Repository](https://github.com/neurocard/neurocard)
-- Face: [GitHub Repository](https://github.com/for0nething/FACE-A-Normalizing-Flow-based-Cardinality-Estimator)
+- NeuroCard: [GitHub Repository](https://github.com/neurocard/neurocard)
+- FACE: [GitHub Repository](https://github.com/for0nething/FACE-A-Normalizing-Flow-based-Cardinality-Estimator)
 
