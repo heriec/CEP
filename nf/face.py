@@ -257,7 +257,7 @@ class Face(tune.Trainable):
 
                 self.mean, self.std = join_iter_dataset.get_mean_and_std()
 
-                # @++ for ssd
+                # @++ for cep
                 join_iter_dataset.sampler_distribution()
 
                 self.join_spec = join_spec

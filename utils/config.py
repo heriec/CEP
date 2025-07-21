@@ -36,7 +36,7 @@ def load_model_config(model):
 
 def load_unlearning_config(method, model, config):
     assert method in ['stale', 'retrain',
-                      'fine-tune', 'ssd']
+                      'fine-tune', 'cep']
     return load_config(f'unlearning/{model}/{method}', config)
 
 

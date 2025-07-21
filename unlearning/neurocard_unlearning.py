@@ -181,7 +181,7 @@ class NeuroCardUnlearning(NeuroCard):
             model.load_state_dict(torch.load(self.pre_model[self.join_name]))
             print('Loaded pre_model:', self.pre_model[self.join_name])
         if self.checkpoint_to_load:
-            if self.ul_method == 'ssd':
+            if self.ul_method == 'cep':
                 check_sparsity(self.model)
                 cep_neurocard.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha, self.pruning_iterations)
                 check_sparsity(self.model)
@@ -559,7 +559,7 @@ class NeuroCardUnlearning(NeuroCard):
 
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
-            if self.ul_method == 'ssd':
+            if self.ul_method == 'cep':
                 check_sparsity(self.model)
                 cep_neurocard.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha)
                 check_sparsity(self.model)
@@ -592,7 +592,7 @@ class NeuroCardUnlearning(NeuroCard):
                     lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda,
                     label_smoothing=self.label_smoothing)
-            elif self.ul_method == 'ssd':
+            elif self.ul_method == 'cep':
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,

@@ -1,5 +1,5 @@
 {
-    "ul_method": "ssd",
+    "ul_method": "cep",
     "alpha": 0.25,
     "pruning_iterations": 50,
     "epochs": 150,

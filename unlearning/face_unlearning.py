@@ -229,7 +229,7 @@ class FaceUnlearning(Face):
             self.dw = dw
 
         if self.checkpoint_to_load:
-            if self.ul_method == 'ssd':
+            if self.ul_method == 'cep':
                 check_sparsity_face(self.model)
                 cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha, self.dw.pruneInput, self.pruning_iterations)
                 check_sparsity_face(self.model)
@@ -633,7 +633,7 @@ class FaceUnlearning(Face):
 
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
-            if self.ul_method == 'ssd':
+            if self.ul_method == 'cep':
                 check_sparsity_face(self.model)
                 cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha, self.dw.pruneInput, self.pruning_iterations)
                 check_sparsity_face(self.model)
@@ -661,7 +661,7 @@ class FaceUnlearning(Face):
                     summary_writer=self.tbx_logger._file_writer,
                     lr_scheduler=self.lr_s,
                     custom_lr_lambda=self.custom_lr_lambda)
-            elif self.ul_method == 'ssd':
+            elif self.ul_method == 'cep':
                 mean_epoch_train_loss = run_epoch(
                     'train',
                     self.model,

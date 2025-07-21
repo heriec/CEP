@@ -462,7 +462,7 @@ class NeuroCard(tune.Trainable):
                 self.train_data = join_iter_dataset
                 self.loader = loader
 
-                # @++ for ssd
+                # @++ for cep
                 join_iter_dataset.sampler_distribution()
 
                 # table_primary_index = [t.name for t in loaded_tables
