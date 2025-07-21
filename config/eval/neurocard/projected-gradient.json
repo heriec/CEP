@@ -1,8 +1,0 @@
-{
-    "ul_method": "projected-gradient",
-    "epochs": 1,
-    "checkpoint_to_load": "./models/job-light-unlearning-a2be9f04-242c2616/projected-gradient/imdb-3.8MB-model58.070-made-resmade-hidden128_128_128_128-emb32-directIo-embedInembedOut-embsTied-dropout-learnableUnk-factorized-groupedDropout-11wsb-5epochs-5.12Mtups-seed0.pt",
-    "init_full_data_sampler": false,
-    "init_remain_data_sampler": false,
-    "init_deleted_data_sampler": false
-}
