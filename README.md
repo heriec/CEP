@@ -5,8 +5,8 @@ This repository contains the code for experiments conducted on the following dat
 - TPC-H
 
 The models used in the experiments are:
-- Neurocard
-- Face
+- NeuroCard
+- FACE
 
 ## Installation
 
