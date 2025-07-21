@@ -63,13 +63,13 @@ def calc_importance(model, sensitivity, deleted_dataset, deleted_score_dict, ite
     return deleted_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, iter=50):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, alpha, iter=50):
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
             prune.custom_from_mask(m, name="weight", mask=m.mask)
     
     prune_number = len(DELETED_dataset_map)
-    per_ratio = ratio / prune_number
+    per_alpha = alpha / prune_number
     start = time.time()
     sensitivity_weights = calc_sensitivity(remain_dataset, join_name)
     for name, deleted_dataset in DELETED_dataset_map.items():
@@ -79,7 +79,7 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
             if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
                 deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
         deleted_score_dict = calc_importance(model, sensitivity_weights, deleted_dataset, deleted_score_dict, iter)
-        cep_prune(deleted_score_dict, per_ratio)
+        cep_prune(deleted_score_dict, per_alpha)
     print(f'calc importance time: {time.time() - start}')    
 
 def cep_prune(deleted_score_dict, ratio):

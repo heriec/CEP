@@ -63,11 +63,7 @@
     "join_how": "outer",
     "join_name": "job-light",
     "use_cols": "simple",
-    "max_steps": {
-        "grid_search": [
-            128
-        ]
-    },
+    "max_steps": 128,
     "loader_workers": 4,
     "sampler": "factorized_sampler",
     "sampler_batch_size": 4096,
@@ -75,9 +71,5 @@
     "queries_reverse": "./queries/job-light-reverse.csv",
     "order_content_only": true,
     "order_indicators_at_front": false,
-    "word_size_bits": {
-        "grid_search": [
-            11
-        ]
-    }
+    "word_size_bits": 11
 }

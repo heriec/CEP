@@ -231,7 +231,7 @@ class FaceUnlearning(Face):
         if self.checkpoint_to_load:
             if self.ul_method == 'ssd':
                 check_sparsity_face(self.model)
-                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
+                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha, self.dw.pruneInput, self.pruning_iterations)
                 check_sparsity_face(self.model)
             self.LoadCheckpoint()
 
@@ -633,14 +633,9 @@ class FaceUnlearning(Face):
 
         # 处理一些第一次迭代才需要的操作
         if self.epoch == 0:
-            if self.ul_method == 'ssd' or self.ul_method == 'freeze':
+            if self.ul_method == 'ssd':
                 check_sparsity_face(self.model)
-                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.rate, self.dw.pruneInput)
-                check_sparsity_face(self.model)
-                # pplot(self.model, plot_neuron_distribution)
-            elif self.ul_method == 'prune-synflow':
-                check_sparsity_face(self.model)
-                global_prune(self.model, self.train_data, self.rate, self.prune_method)
+                cep_face.modify_weight(self.model, self.train_data, self.DELETED_join_iter_dataset_map, self.join_spec.join_name, self.alpha, self.dw.pruneInput, self.pruning_iterations)
                 check_sparsity_face(self.model)
                 # pplot(self.model, plot_neuron_distribution)
         # iter opration

@@ -35,7 +35,7 @@ def calc_sensitivity(remain_dataset, join_name):
     return weights
 
     
-def calc_importance(model, sensitivity, remain_dataset, deleted_dataset, deleted_score_dict):
+def calc_importance(model, sensitivity, remain_dataset, deleted_dataset, deleted_score_dict, iter):
     mean, std = remain_dataset.mean, remain_dataset.std
     mins = remain_dataset.get_order_mins()
 
@@ -63,14 +63,14 @@ def calc_importance(model, sensitivity, remain_dataset, deleted_dataset, deleted
             if isinstance(m, nn.Linear):
                 grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
                 deleted_score_dict[(m, "weight")] += (grad.clone()).pow(2)
-        if idx > 50:
+        if idx > iter:
             break
     return deleted_score_dict
 
 
-def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, pruneInput, iter=50):
+def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, alpha, pruneInput, iter=50):
     prune_number = len(DELETED_dataset_map)
-    per_ratio = ratio / prune_number
+    per_alpha = alpha / prune_number
     remain_dataset.setRangeOffsetFn(pruneInput)
     start = time.time()
     sensitivity_weights = calc_sensitivity(remain_dataset, join_name)
@@ -82,7 +82,7 @@ def modify_weight(model, remain_dataset, DELETED_dataset_map, join_name, ratio, 
             if isinstance(m, nn.Linear):
                 deleted_score_dict[(m, "weight")] = torch.zeros_like(m.weight)
         deleted_score_dict = calc_importance(model, sensitivity_weights, remain_dataset, deleted_dataset, deleted_score_dict, iter)
-        cep_prune(deleted_score_dict, per_ratio)
+        cep_prune(deleted_score_dict, per_alpha)
     print(f"calc importance time: {time.time() - start:.2f}s")    
 
 def cep_prune(deleted_score_dict, ratio):
