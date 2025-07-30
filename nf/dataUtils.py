@@ -114,16 +114,16 @@ class DataWrapper():
                 return val
             ret = (val - U[col_id]) / S[col_id]
             return ret
-        # 离散化
+        # 
         dvs = self.columns[col_id].all_distinct_values.copy()[1:]
         bin_ids = pd.Categorical([val], categories=dvs).codes.copy()
         bin_ids = bin_ids[0]
-        # 需要判断这个值被删了但是仍然在最大值和最小值之间
+        # 
         if bin_ids == -1 and self.Mins[col_id] < val < self.Maxs[col_id]:
-            # 如果值在最大最小值之间，可能是被删掉的 所以需要找到最近的左侧点的索引
+            # ， 
             bin_ids = np.searchsorted(dvs, val, side='right')
-            # 没有这个值就不需要加add_one
-            val = bin_ids + (add_one / 10e8)  # 这里加上一个小的偏移量，避免和其他值冲突
+            # add_one
+            val = bin_ids + (add_one / 10e8)  # ，
         else:
             bin_ids += 1
             val = bin_ids + add_one
@@ -139,10 +139,10 @@ class DataWrapper():
         """ legal range for a column """
         col_id = self.getColID(col)
         add_one = self.delta[col_id]
-        # important: 对 val 的范围进行处理
+        # important:  val 
 
         def _scale_less(val):
-            """ 小于号的处理"""
+            """ """
             if val < self.Mins[col_id]:
                 # val = self.Mins[col_id] + (add_one / 10e5)
                 raise ValueError(f"remove this query, {col} {op} {val} is not legal")
@@ -151,7 +151,7 @@ class DataWrapper():
             return val
 
         def _scale_greater(val):
-            """ 大于号的处理"""
+            """ """
             if val < self.Mins[col_id]:
                 val = self.Mins[col_id]
             if val > self.Maxs[col_id]:

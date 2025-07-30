@@ -151,7 +151,7 @@ def GenerateQueries(queries_csv, num_queries, tables_in_templates, join_spec, rn
         current_line.append(','.join(alias_join_clauses))
         current_line.append(','.join(filter))
         result_data.append(current_line)
-    # 写入csv
+    # csv
     df = pd.DataFrame(result_data)
     df.to_csv(queries_csv, sep='#', index=False, header=False)
 
@@ -184,16 +184,16 @@ def get_true_card(queries_csv, join_spec):
         card = compute_cardinality(tables, join_dict, predicate_dict, tables_dict, key_to_id)
         cardinalities.append(card)
         print(f'Query_{len(cardinalities) - 1}: {cardinalities[-1]}')
-    # 修改queries的cardinality
+    # queriescardinality
     result_data = []
     with open(queries_csv) as f:
         for i, line in enumerate(f):
             line = line.strip()
-            # 后面直接拼接#
+            # #
             line = f'{line}#{cardinalities[i]}'
             result_data.append(line)
             i += 1
-        # 写入cache文件
+        # cache
     with open(queries_csv, 'w') as f:
         f.write('\n'.join(result_data))
 
@@ -245,10 +245,10 @@ def queries_reverse(queries_csv, new_file):
             prdicate = s[2]
             prdicate = prdicate.split(',')
             p_group = [prdicate[x:x + 3] for x in range(0, len(prdicate), 3)]
-            # 如果全是等值就continue
+            # continue
             if all(p[1] == '=' for p in p_group):
                 continue
-            # 反转谓词
+            # 
             for j in range(len(p_group)):
                 p_group[j][1] = reverse_map[p_group[j][1]]
             

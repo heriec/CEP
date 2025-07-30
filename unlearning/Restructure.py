@@ -64,7 +64,7 @@ def restructureDataset(join_iter_dataset, table_cols_domains, sampler_batch_size
         if factorize and ft_columns in join_iter_dataset.fact_col_mapping:
             for fact_col in join_iter_dataset.fact_col_mapping[ft_columns]:
                 fcbs.append(np.ones(fact_col.distribution_size, dtype=bool))
-                # TODO : 这里需要处理fact_col的分布 暂时不知道如何处理
+                # TODO : fact_col 
                 fact_idx += 1
         elif ft_columns.name.startswith('__'):
             fcbs.append(np.ones(ft_columns.distribution_size, dtype=bool))
@@ -75,7 +75,7 @@ def restructureDataset(join_iter_dataset, table_cols_domains, sampler_batch_size
             jid.combined_columns[i].InjectDistribution(remain_vs)
             fcb = np.isin(full_vs, remain_vs)
             fcb[0] = True
-            # 还需要处理join_iter_dataset.columns的列
+            # join_iter_dataset.columns
             if factorize:
                 join_iter_dataset.columns[fact_idx].InjectDistribution(remain_vs)
             fcbs.append(fcb)

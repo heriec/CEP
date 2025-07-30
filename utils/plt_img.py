@@ -13,7 +13,7 @@ def pplot(model, func):
         if isinstance(m, nn.Linear):
             func((m.weight).cpu().detach().numpy(), f'face_{i}_{m}.png')
 
-# 创建 3D 图表
+#  3D 
 def plot_neuron_distribution(neurons, layer_name):
     plt.figure(figsize=(8, 6))
     plt.imshow(neurons, cmap='viridis', aspect='auto')

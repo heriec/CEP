@@ -7,7 +7,7 @@ from ar import common, datasets, sql
 
 
 def build_key_id_mapping(join_graph):
-    # 每个 join key 会被分配一个唯一的全局 ID：如 k0, k1, k2...
+    #  join key  ID： k0, k1, k2...
     key_to_id = dict()             # (table, col) -> kid
     id_to_keys = defaultdict(set)  # kid -> set of (table, col)
     visited = set()
@@ -18,7 +18,7 @@ def build_key_id_mapping(join_graph):
         u_key = (u, join_keys[u])
         v_key = (v, join_keys[v])
 
-        # 如果两者都没出现过，给它们分配一个新的 ID
+        # ， ID
         if u_key not in key_to_id and v_key not in key_to_id:
             kid = f"k{kid_counter}"
             kid_counter += 1
@@ -37,7 +37,7 @@ def build_key_id_mapping(join_graph):
 
 def compute_cardinality(tables, join_dict, predicate_dict, tables_dict, key_to_id):
     cur_table = {table: tables_dict[table] for table in tables}
-    # 先过滤谓词
+    # 
     for table, v in predicate_dict.items():
         for col, ops, vals in zip(v['cols'], v['ops'], v['vals']):
             vals = float(vals)
@@ -61,7 +61,7 @@ def compute_cardinality(tables, join_dict, predicate_dict, tables_dict, key_to_i
                                                     [col] != vals]
             else:
                 raise ValueError("Unknown operator")
-    # 再过滤join
+    # join
     first_table = True
     for table, cols in join_dict.items():
         right_table = copy.deepcopy(cur_table[table])
@@ -107,7 +107,7 @@ def filteredWorkload(queries_csv, join_spec):
     for table in tables:
         tables_dict[table] = datasets.TryLoad(
             table, true_tables_path[table], use_cols=None, type_casts={}, escapechar='\\').data
-    # 生成正确的cardinality
+    # cardinality
     key_to_id, id_to_keys = build_key_id_mapping(join_spec.join_graph)
     filtered_cardinalities = []
     for query in queries:
@@ -118,17 +118,17 @@ def filteredWorkload(queries_csv, join_spec):
         card = compute_cardinality(tables, join_dict, predicate_dict, tables_dict, key_to_id)
         filtered_cardinalities.append(card)
         print(f'Query_{len(filtered_cardinalities) - 1}: {filtered_cardinalities[-1]}')
-    # 修改queries的cardinality
+    # queriescardinality
     result_data = []
     with open(queries_csv) as f:
         for i, line in enumerate(f):
             line = line.strip()
-            # 后面直接拼接#
+            # #
             line = f'{line}#{filtered_cardinalities[i]}'
             result_data.append(line)
             i += 1
 
-    # 写入cache文件
+    # cache
     with open(new_file, 'w') as f:
         f.write('\n'.join(result_data))
     return new_file

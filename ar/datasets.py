@@ -338,7 +338,7 @@ def LoadTableByFilters(tables, data_dir='./datasets/job/', filters={}, use_cols=
             remain_tables.append(remain)
             deleted_tables.append(deleted)
 
-    # 需要重新组装deleted来供后续使用
+    # deleted
     DELETED = {}
     for i in range(len(deleted_tables)):
         if deleted_tables[i] is None:
@@ -360,9 +360,9 @@ def LoadTableDynamic(table, data_dir='./datasets/job/', filters={}, use_cols='si
     use_cols = get_use_cols(filepath, use_cols)
     filters = {} if filters is None else filters
     filter = filters.get(table, None)
-    # 目前的如果这张表没有删除，那么我们直接返回这张表
+    # ，
     if filter is None:
-        # 需要两个对象，一个是原始的，一个是删除的，否则后期会被修改
+        # ，，，
         csv_table_1 = TryLoad(table, data_dir + filepath,
                               use_cols, type_casts={}, escapechar='\\')
         csv_table_2 = TryLoad(table, data_dir + filepath,
@@ -390,22 +390,22 @@ def unlearningTableName(table_name, filter):
 
 def filterTable(filter, table, data_dir, use_cols):
     '''
-        filters的参数设计为第一层表示表名，第二层表示过滤的方式
-        这里的过滤方式有三种，分别是equality, range_full, range_selective
-        equality表示直接过滤掉等于某个值的数据
-        range_full表示过滤掉某个范围内的数据
-        range_selective表示过滤掉某个范围内的数据，并且只保留其中的一部分
-        需要注意的是，在多表join操作过程中，如果我只删了一张表，其他表是没有删除的，那delted_data同样维度的数据应该怎么处理？
-        疑问：他们原本是如何连接的作为输入的？
-        解答：通过iter来迭代时不断采样
-        所以根据上述的情况，我们想到的是，每张删除的表的数据，其他部分都是删过正确的，所以如果我们删除了5张表，那这样的批次有5个直接concat（先这样想吧）
+        filters，
+        ，equality, range_full, range_selective
+        equality
+        range_full
+        range_selective，
+        ，join，，，delted_data？
+        ：？
+        ：iter
+        ，，，，5，5concat（）
     '''
     raw_table_path = data_dir + table + '.csv'
-    # 特殊处理，如果att是FIRST_COLUMN，那么我们默认取第一个
+    # ，attFIRST_COLUMN，
     if filter['att'] == 'FIRST_COLUMN':
         columns = pd.read_csv(raw_table_path, nrows=0).columns
         filter['att'] = columns[0]
-    # 如果已经存在了，那么直接读取
+    # ，
     reamin_table, deleted_table = unlearningTableName(table, filter)
     reamin_csv_path = os.path.join(data_dir, 'filter', reamin_table + '.csv')
     deleted_csv_path = os.path.join(data_dir, 'filter', deleted_table + '.csv')
@@ -438,7 +438,7 @@ def filterTable(filter, table, data_dir, use_cols):
         raise ValueError('Filter unkown!')
     deleted_data = deleted_data.sample(frac=filter['frac'])
     remain_data = data[~data.index.isin(deleted_data.index)]
-    # 存入filter文件夹
+    # filter
     if not os.path.exists(os.path.join(data_dir, 'filter')):
         os.makedirs(os.path.join(data_dir, 'filter'))
     remain_data.to_csv(reamin_csv_path, index=False)

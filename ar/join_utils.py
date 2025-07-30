@@ -35,7 +35,7 @@ class JoinSpec:
         self.load_remain_table_prefix = []
         self.load_deleted_table_prefix = []
         cache_folder = os.path.join(cache_dir, self.join_name)
-        # 生成一个json存在这个文件夹下
+        # json
         if not os.path.exists(cache_folder):
             os.makedirs(cache_folder)
         cache_file = os.path.join(cache_folder, '0-filter.json')
@@ -55,7 +55,7 @@ class JoinSpec:
                     self.data_dir, self.join_tables[i])
                 self.load_table_prefix.append(load_remain_table_path)
                 self.load_remain_table_prefix.append(load_remain_table_path)
-                # 没有删除就一样
+                # 
                 self.load_deleted_table_prefix.append(load_remain_table_path)
 
 
@@ -148,7 +148,7 @@ def get_join_spec(config):
 
 def get_unlearning_join_spec(config):
     """
-    需要对unlearning的参数进行重新构造
+    unlearning
     """
     filters = config.get("filters")
     if filters is None:

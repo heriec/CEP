@@ -216,8 +216,8 @@ class SamplerBasedIterDataset(IterableDataset):
 
             self.buffer = np.hstack(discretized)
         else:
-            # fix: 将nan替换为0
-            # 为了支持 face模型没有对nan进行处理 后续处理为 mean填充
+            # fix: nan0
+            #  facenan  mean
             # sampled_df.fillna(0, inplace=True)
             for i in range(len(self.columns_in_join())):
                 sampled_df.iloc[:, i] = sampled_df.iloc[:, i].fillna(sampled_df.iloc[:, i].mean())

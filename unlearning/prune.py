@@ -91,9 +91,9 @@ def global_prune(model, dataloader, ratio, method="synflow"):
     # row = {}
     # for i, key in enumerate(score_dict.keys()):
     #     x = score_dict[key].mean(dim=0).cpu().detach().numpy()
-    #     # 每列的平均值
+    #     # 
     #     pd.Series(x).to_csv(f"{key}_{i}_col.csv", index=False)
-    #     # 每行的平均值
+    #     # 
     #     y = score_dict[key].mean(dim=1).cpu().detach().numpy()
     #     pd.Series(y).to_csv(f"{key}_{i}_row.csv", index=False)
     print("prune ok")
@@ -135,7 +135,7 @@ def synflow_score(model, dataloader):
 
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
-            # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
+            # weightweight，mask，weightweight_orig，gradweight_orig.grad
             grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
             score_dict[(m, "weight")] = (grad * m.weight).abs()
     model.zero_grad()
@@ -234,7 +234,7 @@ def opt_iter_grad_score(model, dataloader):
 
     for m in model.modules():
         if isinstance(m, made.MaskedLinear) and m != model.direct_io_layer:
-            # weight在第一次剪枝后就不是原始的weight了，被mask，原始的weight保存在weight_orig中，grad也存在了weight_orig.grad中
+            # weightweight，mask，weightweight_orig，gradweight_orig.grad
             grad = m.weight.grad.data if hasattr(m.weight.grad, 'data') else m.weight_orig.grad
             score_dict[(m, "weight")] = (grad).abs()
     model.zero_grad()

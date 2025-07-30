@@ -250,7 +250,7 @@ def prepare(join_spec):
 
     jcts = get_join_count_tables(join_spec)
     dts = {
-        # 这里重新读取了csv文件
+        # csv
         table: load_data_table.remote(join_spec.cache_dir,
                                       table, join_spec.load_table_prefix[i], join_spec.join_name, keys)
         for i, (table, keys) in enumerate(join_spec.join_keys.items())

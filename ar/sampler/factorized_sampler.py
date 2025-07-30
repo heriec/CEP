@@ -40,7 +40,7 @@ def get_fanout_columns_impl(join_spec, single_key_fmt, multi_key_fmt):
         # tree looks like root -> A -> B. Now a query joins A join B. We still
         # want to downscale fanout introduced by root.
         # @+++
-        # 这里换成硬编码的root是为了避免在title上面加上__fanout_title，因为deleted构造时候join_root就变成了被删除的表了
+        # roottitle__fanout_title，deletedjoin_root
         hard_root = 'title' if join_spec.join_name.startswith(
             'job') else 'customer'
         if t == hard_root:
@@ -336,7 +336,7 @@ class FactorizedSampler(object):
             filtered_jct = jct_actor.jct[table_join_key][jct_actor.jct[table_join_key] != -1]
             joint_df = df[df[table_join_key].isin(filtered_jct)]
 
-            # 遍历 columns
+            #  columns
             for col in dt.sample_columns:
                 sorted_vals = np.sort(joint_df[col].dropna().unique())
                 ranges = []
@@ -564,7 +564,7 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
     def get_distribution(self):
         if not self.save_distribution:
             return
-        # self.buffer按照列的值存在self.distribution中
+        # self.bufferself.distribution
         for col in range(self.buffer.shape[1]):
             column_values = self.buffer[:, col]
             counts = np.bincount(column_values, minlength=len(self.distribution[col]))
@@ -582,21 +582,21 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
                     distribution.append(np.array([0, 1]))
                 elif col.name.startswith('__fanout'):
                     join_keys = da.join_keys
-                    # 判断__有没有两个
+                    # __
                     if len(join_keys) == 1:
                         key = join_keys[0]
                     else:
                         key = f'{da.table}.{col.name.split("__")[-1]}'
                     groupby_ss = da.df.groupby(key).size()
                     cnt = np.bincount(groupby_ss.reset_index(name='size')['size'], minlength=col.all_distinct_values[-1].astype(int))
-                    # nan值的处理
+                    # nan
                     cnt = np.insert(cnt, 0, da.df[key].isna().sum())
                     distribution.append(cnt)
                 else:
                     groupby_ss = da.df.groupby(c_name, sort=True).size().reset_index(name='size')
                     target = np.zeros_like(col.all_distinct_values, dtype=int)
                     target[np.isin(col.all_distinct_values, groupby_ss[c_name])] = groupby_ss['size'].values
-                    # nan值的处理
+                    # nan
                     target[0] = da.df[c_name].isna().sum()
                     distribution.append(target)
             else:
@@ -614,7 +614,7 @@ class FactorizedSampleFromJoinIterDataset(IterableDataset):
         return distribution
 
     def save_distribution_to_file(self):
-        # 将self.distribution保存到文件中
+        # self.distribution
         file_prefix = self.join_iter_dataset.join_spec.join_name.split('/')[0]
         np.save(f'{self.join_iter_dataset.join_spec.cache_dir}/{file_prefix}/distribution_raw.npy', self.distribution)
         self.save_distribution = False

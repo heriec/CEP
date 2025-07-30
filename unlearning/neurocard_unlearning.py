@@ -91,7 +91,7 @@ class NeuroCardUnlearning(NeuroCard):
 
             full_data_col_pos = 0
             for i, (t, remain) in enumerate(zip(self.join_tables, remain_tables)):
-                # 拿到新的dv值
+                # dv
                 for c, f_c in zip(remain.columns, full_tables[i].columns):
                     if c.name not in self.join_keys[t]:
                         full_col = full_join_iter_dataset.combined_columns[full_data_col_pos]
@@ -99,12 +99,12 @@ class NeuroCardUnlearning(NeuroCard):
                         if full_col_type == common.TYPE_NORMAL_ATTR:
                             table_cols_domains.append((c.name, c.all_distinct_values, full_col.all_distinct_values))
                         full_data_col_pos += 1
-                # # 由于删除数据会改变分布，所以需要注入之前的分布
+                # # ，
                 # remain.injectColumn(full_tables[i])
                 # if deleted_tables[i] != None:
                 #     deleted_tables[i].injectColumn(full_tables[i])
 
-            # fanout 和 indicator
+            # fanout  indicator
             for i in range(full_data_col_pos, len(full_join_iter_dataset.combined_columns)):
                 table_cols_domains.append(
                     (full_join_iter_dataset.combined_columns[i].name,
@@ -132,7 +132,7 @@ class NeuroCardUnlearning(NeuroCard):
                 #     self.join_tables)
                 table_primary_index = [t.name for t in remain_tables].index(
                     self.join_spec.join_root)
-                # 如果self.train_data有sampler就用sampler的join_card，否则用self.train_data.join_iter_dataset.sampler.join_card
+                # self.train_datasamplersamplerjoin_card，self.train_data.join_iter_dataset.sampler.join_card
                 if self.init_remain_data_sampler:
                     table.cardinality = self.train_data.join_iter_dataset.sampler.join_card if self.factorize else self.train_data.sampler.join_card
                 else:
@@ -203,7 +203,7 @@ class NeuroCardUnlearning(NeuroCard):
         self.oracle_cards = None
         if len(self.join_tables) > 1:
             print('Loading queries from', self.queries_csv)
-            # 存在filters需要替换基数 self.join_spec
+            # filters self.join_spec
             self.queries_csv = filteredWorkload(
                 self.queries_csv, self.join_spec)
             print('filter new queries from', self.queries_csv)
@@ -296,8 +296,8 @@ class NeuroCardUnlearning(NeuroCard):
             save_samples=self._save_samples,
             load_samples=self._load_samples)
 
-        # @ fanout列inject 把 full_data的set值注入
-        # 如果不需要 domain_prune 就需要之前的分布才能读取模型
+        # @ fanoutinject  full_dataset
+        #  domain_prune 
         join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
         for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
             vs = ft_columns.all_distinct_values
@@ -331,7 +331,7 @@ class NeuroCardUnlearning(NeuroCard):
                 initialize_sampler=self.init_deleted_data_sampler,
                 save_samples=self._save_samples,
                 load_samples=self._load_samples)
-            # 删除集都需要注入full分布
+            # full
             join_iter_dataset = full_data.join_iter_dataset if self.factorize else full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
                 vs = ft_columns.all_distinct_values
@@ -396,7 +396,7 @@ class NeuroCardUnlearning(NeuroCard):
             if self.factorize and ft_columns in join_iter_dataset.fact_col_mapping:
                 for fact_col in join_iter_dataset.fact_col_mapping[ft_columns]:
                     fcbs.append(np.ones(fact_col.distribution_size, dtype=bool))
-                    # TODO : 这里需要处理fact_col的分布 暂时不知道如何处理
+                    # TODO : fact_col 
                     fact_idx += 1
             elif ft_columns.name.startswith('__'):
                 fcbs.append(np.ones(ft_columns.distribution_size, dtype=bool))
@@ -557,7 +557,7 @@ class NeuroCardUnlearning(NeuroCard):
                 'results': results,
             }
 
-        # 处理一些第一次迭代才需要的操作
+        # 
         if self.epoch == 0:
             if self.ul_method == 'cep':
                 check_sparsity(self.model)
@@ -787,7 +787,7 @@ class NeuroCardUnlearning(NeuroCard):
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)
             wandb.save(PATH)
-        # 绘制eval_bits曲线
+        # eval_bits
         plt.plot(self.eval_bits)
         plt.xlabel('epoch')
         plt.ylabel('eval_bits')

@@ -176,10 +176,10 @@ class BatchMulVEGAS(BaseIntegrator):
         self.y = self.strat.get_Y(self.nevals)
         # (dim, n, bla)
         self.y = self.y.permute(2,0,1)
-        # (dim, n, bla)  [0,1]的
+        # (dim, n, bla)  [0,1]
         self.x = self.map.get_X(self.y)
 
-        # (dim, n, bla)  变回真正范围的
+        # (dim, n, bla)  
         self.x = (self.x * self._domain_sizes + self._domain_starts)
 
 

@@ -99,8 +99,8 @@ class FaceUnlearning(Face):
                 if self.ul_method == 'retrain':
                     join_spec, self.full_data, table = self.MakeRetrainDataset(remain_tables)
                     self.train_data = self.full_data
-                    # fix: 因为不需要 离散化，所以走else，然后需要填充nan，但是这里就是为了获取mean和std，造成嵌套问题
-                    # 所以这里先用 full data的mean和std
+                    # fix:  ，else，nan，meanstd，
+                    #  full datameanstd
                     # self.train_data.set_mean_and_std(*self.LoadFullDatasetMeanStd(join_spec))
                     self.mean, self.std = self.train_data.get_mean_and_std()
                 else:
@@ -177,10 +177,10 @@ class FaceUnlearning(Face):
         self.loaded_queries = None
         self.oracle_cards = None
         if len(self.join_tables) > 1:
-            # 替换 self.queries_csv
+            #  self.queries_csv
             self.queries_csv  = self.queries_csv + '.face'
             print('Loading queries from', self.queries_csv)
-            # 存在filters需要替换基数 self.join_spec
+            # filters self.join_spec
             self.queries_csv = filteredWorkload(
                 self.queries_csv, self.join_spec)
             print('filter new queries from', self.queries_csv)
@@ -189,10 +189,10 @@ class FaceUnlearning(Face):
                 self.table, queries_job_format, add_full_join_indicators=False)
             """
             TODO
-            这里需要处理
-            fine-tune传入之前的范围
-            retrain是现在的范围，但是现在范围又缩小了
-            我们范围裁剪怎么处理？
+            
+            fine-tune
+            retrain，
+            ？
             
             """
             range_mask = None
@@ -342,7 +342,7 @@ class FaceUnlearning(Face):
             do_normalizing=True,  # only for nf
         )
 
-        # @ fanout列inject 把 full_data的set值注入
+        # @ fanoutinject  full_dataset
         join_iter_dataset = full_data
         for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
             vs = ft_columns.all_distinct_values
@@ -372,7 +372,7 @@ class FaceUnlearning(Face):
                 add_full_join_fanouts=False,
                 do_normalizing=True,  # only for nf
             )
-            # 删除集都需要注入full分布
+            # full
             join_iter_dataset = full_data
             for i, (ft_columns, ft_columns_type) in enumerate(zip(join_iter_dataset.combined_columns, join_iter_dataset.combined_columns_types)):
                 vs = ft_columns.all_distinct_values
@@ -631,7 +631,7 @@ class FaceUnlearning(Face):
                 'results': results,
             }
 
-        # 处理一些第一次迭代才需要的操作
+        # 
         if self.epoch == 0:
             if self.ul_method == 'cep':
                 check_sparsity_face(self.model)
@@ -809,7 +809,7 @@ class FaceUnlearning(Face):
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)
             wandb.save(PATH)
-        # 绘制eval_bits曲线
+        # eval_bits
         plt.plot(self.eval_bits)
         plt.xlabel('epoch')
         plt.ylabel('eval_bits')

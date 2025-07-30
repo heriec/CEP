@@ -355,7 +355,7 @@ class Face(tune.Trainable):
         self.loaded_queries = None
         self.oracle_cards = None
         if len(self.join_tables) > 1:
-            # 替换 self.queries_csv
+            #  self.queries_csv
             self.queries_csv = self.queries_csv + '.face'
             queries_job_format = sql.JobToQuery(self.queries_csv)
             self.loaded_queries, self.oracle_cards = sql.UnpackQueries(
@@ -628,7 +628,7 @@ class Face(tune.Trainable):
             shutil.copy(best_path, PATH)
             print('Saved to:', PATH)
             wandb.save(PATH)
-        # 绘制eval_bits曲线
+        # eval_bits
         plt.plot(self.eval_bits)
         plt.xlabel('epoch')
         plt.ylabel('eval_bits')

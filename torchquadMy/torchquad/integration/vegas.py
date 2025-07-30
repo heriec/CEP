@@ -283,7 +283,7 @@ class VEGAS(BaseIntegrator):
         y = self.strat.get_Y(neval)
         x = self.map.get_X(y)  # transform, EQ 8+9
 
-        # TODO: for batch 把这里拆开
+        # TODO: for batch 
         # Evaluate the integrand and remember the number of evaluations
         f_eval = self._eval(x).squeeze()
 

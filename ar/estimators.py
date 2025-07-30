@@ -786,9 +786,9 @@ class ProgressiveSampling(CardEst):
                 num_classes = len(dvs)
                 probs_i = self.get_probs_for_col(logits,
                                                  natural_idx,
-                                                 num_classes=num_classes)  # torch.Size([8000, 133]) 8000个样本，133为set值出现的概率
+                                                 num_classes=num_classes)  # torch.Size([8000, 133]) 8000，133set
 
-                # @ 阈值处理
+                # @ 
                 # probs_i = self.threshold_probs_i(probs_i)
                 if self.col_p_mask is not None:
                     probs_i = torch.tensor(self.col_p_mask[natural_idx], device=self.device).float() * probs_i
