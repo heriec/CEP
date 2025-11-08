@@ -15,7 +15,8 @@ TYPE_NORMAL_ATTR = 0
 TYPE_INDICATOR = 1
 TYPE_FANOUT = 2
 
-CACHE_DIR = "./cache"
+# deprecated
+# CACHE_DIR = "./cache"
 
 
 def time_this(f):
