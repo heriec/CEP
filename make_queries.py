@@ -1,9 +1,7 @@
 
 from collections import defaultdict
-import copy
 from itertools import product
 import textwrap
-import time
 
 from ar.sampler.factorized_sampler import FactorizedSamplerIterDataset
 from mako import template
