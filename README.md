@@ -1,4 +1,4 @@
-# Code Repository for Paper Experiments
+# Forgetting by Pruning: Data Deletion in Join Cardinality Estimation
 
 This repository contains the code for experiments conducted on the following datasets:
 - JOB-light
