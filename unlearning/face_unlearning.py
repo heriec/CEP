@@ -239,7 +239,7 @@ class FaceUnlearning(Face):
             print('CUDA not available, using # cpu cores for intra-op:',
                   torch.get_num_threads(), '; inter-op:',
                   torch.get_num_interop_threads())
-        print('NeuroCard setup done.')
+        print('FACE setup done.')
         self.start_time = time.time()
         self.train_time = 0
 
@@ -617,7 +617,7 @@ class FaceUnlearning(Face):
 
         return results
     def step(self):
-        print('NeuroCard training...')
+        print('FACE training...')
         if self.checkpoint_to_load:
             self.model.model_bits = 0
             results = self.evaluate(self.num_eval_queries_at_checkpoint_load)
