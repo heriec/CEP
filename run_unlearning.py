@@ -9,7 +9,6 @@ import torch
 from unlearning.face_unlearning import FaceUnlearning
 from unlearning.neurocard_unlearning import NeuroCardUnlearning
 from utils import *
-from utils.config import load_eval_config, load_filter_config, load_model_config
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

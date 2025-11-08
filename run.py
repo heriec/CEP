@@ -6,8 +6,7 @@ from ray import tune
 
 from ar import NeuroCard
 from nf.face import Face
-from utils import load_dataset_config, single_addition_config
-from utils.config import load_model_config
+from utils import *
 
 
 if __name__ == '__main__':
