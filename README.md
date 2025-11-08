@@ -70,4 +70,4 @@ All known results are saved in the `CACHE` folder. You can check your configured
 This repository is based on the following projects:
 - NeuroCard: [GitHub Repository](https://github.com/neurocard/neurocard)
 - FACE: [GitHub Repository](https://github.com/for0nething/FACE-A-Normalizing-Flow-based-Cardinality-Estimator)
-
+- Model Sparsity Can Simplify Machine Unlearning: [Paper](https://arxiv.org/pdf/2304.04934)
